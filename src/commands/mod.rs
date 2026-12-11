@@ -13,6 +13,7 @@ use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::client::ArtifactClient;
+use crate::designed;
 use crate::http::imports::abandon;
 use crate::plumbing::http::{Standing, router};
 use crate::plumbing::verb::{Answer, FAILURE, Shell, Verb, VerbError, verbs};
@@ -150,8 +151,19 @@ impl Verb for Serve {
 
   async fn run(&self, _: Nothing, shell: &Shell) -> Result<Answer, VerbError> {
     let listen = shell.settings.server.listen;
-    let standing =
-      Standing::new(shell.settings.clone()).map_err(|why| VerbError::Refused(why.to_string()))?;
+    // The key the service calls the account service under, and is judged by in the units that call it; where no
+    // account service is named it is not read, and where it cannot be read the service goes on without one.
+    let key = if shell.settings.accounts.address.trim().is_empty() {
+      None
+    } else {
+      designed::key()
+        .inspect_err(|why| {
+          eprintln!("the service runs with no key of its own, so no unit calls it by one: {why}")
+        })
+        .ok()
+    };
+    let standing = Standing::new(shell.settings.clone(), key.as_deref())
+      .map_err(|why| VerbError::Refused(why.to_string()))?;
 
     abandon(&standing).await.map_err(|why| VerbError::Refused(why.error))?;
 
@@ -164,6 +176,22 @@ impl Verb for Serve {
         eprintln!("the storage setting was not declared on the delegation chain: {why}");
       }
     });
+
+    // The relations the design needs are declared as soon as the account service answers; a refusal is said once.
+    if key.is_some() {
+      let accounts = standing.accounts.clone();
+
+      tokio::spawn(async move {
+        let declared = match designed::declared() {
+          Ok(lines) => designed::declare(&accounts, lines, designed::PAUSE).await,
+          Err(why) => Err(why),
+        };
+
+        if let Err(why) = declared {
+          eprintln!("the relations the design needs were not declared: {why}");
+        }
+      });
+    }
 
     match &standing.console {
       Ok(Some(_)) => {}

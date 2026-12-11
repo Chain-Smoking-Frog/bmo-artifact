@@ -13,7 +13,7 @@ use axum::http::{Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{MethodFilter, MethodRouter};
-use bmo_console_face::ConsoleFace;
+use bmo_console_face::{ConsoleFace, OWNER_KEY_HEADER};
 use schemars::generate::SchemaGenerator;
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
@@ -23,6 +23,7 @@ use tokio::sync::{Mutex, OnceCell, watch};
 
 use crate::accounts::Accounts;
 use crate::console;
+use crate::designed::{self, relation_for};
 use crate::documents::preview::PreviewCache;
 use crate::events::Publisher;
 use crate::office::{Office, OfficeError};
@@ -36,6 +37,7 @@ use crate::readings::ReadingKey;
 use crate::settings::Settings;
 use crate::signing::NoServiceToken;
 use crate::store::documents::settle;
+use crate::wire::OWNER_UNIT_HEADER;
 use crate::wording::{Wording, WordingError};
 
 pub use inventory;
@@ -71,19 +73,20 @@ impl ConsoleReach {
 /// What lets a call reach a route.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Admission {
-  /// One of the settings' tokens as the bearer, past the console face's guard.
+  /// One of the settings' tokens, or the key of a unit the account service answers holds the relation the route
+  /// asks, as the bearer, past the console face's guard.
   Bearer,
   /// A token of the route's own, which the route reads itself: the office engine's calls for a file
   /// (`docs/api.md`, "Office files"). The bearer and the console face's guard stand aside.
   Own,
 }
 
-/// Whose token a call presents.
+/// Whose token or key a call presents.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Credential {
-  /// The service's, which reaches every route.
+  /// The service's token, or the key of a unit holding a relation on the documents, which reaches every route.
   Service,
-  /// The console's, relaying for a reader.
+  /// The console's token, or the key of a unit holding a relation on the screens, relaying for a reader.
   Console,
 }
 
@@ -265,23 +268,38 @@ pub enum StandingError {
 }
 
 impl Standing {
-  /// What the settings name, the web read through bmo-explorer's client.
-  pub fn new(settings: Settings) -> Result<Self, StandingError> {
+  /// What the settings name, the web read through bmo-explorer's client, the account service called under `key`
+  /// where one is given.
+  pub fn new(settings: Settings, key: Option<&str>) -> Result<Self, StandingError> {
     let reader = Arc::new(ExplorerReader::open(&settings.explorer.data_root));
 
-    Self::with_reader(settings, reader)
+    Self::build(settings, reader, key)
   }
 
-  /// What the settings name, the web read through `reader`.
+  /// What the settings name, the web read through `reader`, the account service called under no key.
   pub fn with_reader(settings: Settings, reader: Arc<dyn PageReader>) -> Result<Self, StandingError> {
+    Self::build(settings, reader, None)
+  }
+
+  /// What the settings name, the web read through `reader`, the account service called under `key` where one is
+  /// given.
+  pub fn build(
+    settings: Settings,
+    reader: Arc<dyn PageReader>,
+    key: Option<&str>,
+  ) -> Result<Self, StandingError> {
     let archive = Archive::new(settings.database.url.clone());
     let wording = Wording::read(settings.wording.file.as_deref())?;
     let previews = Arc::new(PreviewCache::new(settings.files.root.join("web-cache"), Arc::clone(&reader)));
-    let console = console::face(&settings.console).map_err(|why| why.to_string());
     let player = Arc::new(Player::read(&settings.player.folder));
     let readings = ReadingKey::of(&settings.server.token)?;
     let office = Arc::new(Office::new(&settings)?);
-    let accounts = Accounts::of(&settings.accounts);
+    let accounts = match key {
+      Some(key) => Accounts::of(&settings.accounts).with_key(key),
+      None => Accounts::of(&settings.accounts),
+    };
+    let console =
+      console::face(&settings.console, &accounts, &settings.server.token).map_err(|why| why.to_string());
     let places = Places::new(&settings, &accounts);
 
     Ok(Self {
@@ -423,34 +441,137 @@ pub fn answer(status: StatusCode, body: &impl Serialize) -> Response {
   (status, Json(body)).into_response()
 }
 
-// Every call presents one of the settings' tokens as a bearer, and is marked with whose it is; an empty
-// token lets nobody in by it, and the console's lets the console in only while a console face stands.
-async fn bearer(State(standing): State<Arc<Standing>>, mut request: Request, next: Next) -> Response {
-  let settings = &standing.settings;
-  let presented = request
+// A call's bearer, none where it presents none.
+fn presented(request: &Request) -> Option<&str> {
+  request
     .headers()
     .get(header::AUTHORIZATION)
     .and_then(|value| value.to_str().ok())
-    .and_then(|value| value.strip_prefix("Bearer "));
+    .and_then(|value| value.strip_prefix("Bearer "))
+    .filter(|presented| !presented.is_empty())
+}
+
+// Whose of the settings' tokens a bearer is; an empty token lets nobody in by it, and the console's lets the
+// console in only while a console face stands.
+fn token_of(standing: &Standing, presented: &str) -> Option<Credential> {
+  let settings = &standing.settings;
   let face_stands = standing.face().is_some();
-  let credential = presented.and_then(|presented| {
-    [
-      (&settings.server.token, Credential::Service, true),
-      (&settings.console.token, Credential::Console, face_stands),
-    ]
-    .into_iter()
-    .find(|(token, _, admits)| *admits && !token.is_empty() && presented == token.as_str())
-    .map(|(_, credential, _)| credential)
-  });
+
+  [
+    (&settings.server.token, Credential::Service, true),
+    (&settings.console.token, Credential::Console, face_stands),
+  ]
+  .into_iter()
+  .find(|(token, _, admits)| *admits && !token.is_empty() && presented == token.as_str())
+  .map(|(_, credential, _)| credential)
+}
+
+fn forbidden(error: &str) -> Refused {
+  Refused::new(StatusCode::FORBIDDEN, "forbidden", error)
+}
+
+// What a call says of itself that a key is judged by: its method and path, and the account or the unit it names it
+// acts for. Taken whole before the account service is asked, so nothing of the request is held across the asking.
+struct Asked {
+  method: Method,
+  path: String,
+  /// The account named in `Owner-Key`, where it is a whole number; any other is the route's to refuse.
+  account: Option<String>,
+  /// The unit named in `Owner-Unit`, where it is a positive whole number.
+  unit: Option<i64>,
+}
+
+impl Asked {
+  fn of(request: &Request) -> Self {
+    let headers = request.headers();
+    let text = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
+
+    Self {
+      method: request.method().clone(),
+      path: request.uri().path().to_owned(),
+      account: text(OWNER_KEY_HEADER)
+        .filter(|key| !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_digit()))
+        .map(str::to_owned),
+      unit: text(OWNER_UNIT_HEADER)
+        .and_then(|unit| unit.trim().parse().ok())
+        .filter(|unit| *unit > 0),
+    }
+  }
+}
+
+// A bearer that is no token of the settings, taken as the key of a unit: the credential of the first relation the
+// account service answers it holds, the screens' for the console, the document routes' for a service, the health
+// route's for the one route; and where the call names an account or a unit it acts for, that the unit holds the right
+// to act for it. A key the account service does not know holds nothing and is refused 403.
+async fn keyed(standing: &Standing, key: &str, asked: Asked) -> Result<Credential, Refused> {
+  let accounts = &standing.accounts;
+  let relation = relation_for(&asked.method);
+  let documents = designed::documents();
+  let mut classes = Vec::new();
+
+  if asked.path == "/health" {
+    classes.push((designed::HEALTH, Credential::Service));
+  }
+
+  if standing.face().is_some() {
+    classes.push((designed::SCREENS, Credential::Console));
+  }
+
+  classes.push((documents.as_str(), Credential::Service));
+
+  let mut admitted = None;
+
+  for (object, credential) in classes {
+    if accounts.caller_holds(key, relation, object).await? {
+      admitted = Some(credential);
+      break;
+    }
+  }
+
+  let credential =
+    admitted.ok_or_else(|| forbidden("the key holds no relation that reaches this route"))?;
+
+  if let Some(account) = &asked.account
+    && !accounts.caller_holds(key, "act_for", &designed::person(account)).await?
+  {
+    return Err(forbidden("the key may not act for the account the call names"));
+  }
+
+  // The console never acts for a unit: on it `Owner-Unit` is not read.
+  if credential == Credential::Service
+    && let Some(unit) = asked.unit
+    && !accounts.caller_holds(key, "act_for", &designed::unit(unit)).await?
+  {
+    return Err(forbidden("the key may not act for the unit the call names"));
+  }
+
+  Ok(credential)
+}
+
+// Every call presents a bearer and is marked with whose it is: one of the settings' tokens, which stay accepted,
+// or the key of a unit the account service answers holds the relation the call asks. A call presenting none is
+// refused 401, and where an account service is named a bearer that is no token is asked of it as a key.
+async fn bearer(State(standing): State<Arc<Standing>>, mut request: Request, next: Next) -> Response {
+  let Some(presented) = presented(&request).map(str::to_owned) else {
+    return unauthorized().into_response();
+  };
+  let credential = match token_of(&standing, &presented) {
+    Some(credential) => Ok(credential),
+    None if standing.accounts.named() => keyed(&standing, &presented, Asked::of(&request)).await,
+    None => Err(unauthorized()),
+  };
 
   match credential {
-    Some(credential) => {
+    Ok(credential) => {
       request.extensions_mut().insert(credential);
       next.run(request).await
     }
-    None => Refused::new(StatusCode::UNAUTHORIZED, "unauthorized", "the bearer token is missing or wrong")
-      .into_response(),
+    Err(refused) => refused.into_response(),
   }
+}
+
+fn unauthorized() -> Refused {
+  Refused::new(StatusCode::UNAUTHORIZED, "unauthorized", "the bearer token is missing or wrong")
 }
 
 // Whether a call reaches a route: the service's token reaches every one, the console's every one but those the

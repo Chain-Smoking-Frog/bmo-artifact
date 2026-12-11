@@ -327,7 +327,8 @@ settings; no other unit reads or writes the database, and no other unit writes a
 - **The routes that reach every document,** the events, the scopes and the removals, are for a reader the account
   service answers holds `admin` on `platform:root`.
 - **No caller reaches every document by itself.** The deployment's services that file, settle and let go of
-  documents each name the account or the unit the work is for.
+  documents each name the account or the unit the work is for, and each holds the right to act for it as a
+  relation of the account service's (docs/api.md, 「Callers」).
 - **A document is shared three ways, each by whoever edits it:** a share
   link, a member share and a unit share, each standing on its own terms and none ending another.
   - Whoever reads a document through a member share or a unit share reads it alone: never rewrites, attaches, lets
@@ -367,6 +368,25 @@ settings; no other unit reads or writes the database, and no other unit writes a
 - **A link's address** is the share address the settings name, a `/` and the token. What answers that
   address is whoever serves the service to a browser: it reads the link, then the document, its content, its
   files and its references through the share reads, each carrying the token (docs/api.md, 「Share links」).
+
+## Links
+
+- **A share link, a reading and an office access token are links to the account service:** each is the subject
+  `link:<hash>`, the hash the SHA-256 of the token in 64 lowercase hex digits, holding `viewer`, or `editor` for an
+  office token that changes the file, on the one document it opens, `artifact/document:<number>`. The tuple ends
+  where the token ends (`expiresAt`).
+- **A share link's tuple follows its row** as the owner's relations follow the documents (「Owners」): the pass
+  before a decision writes the tuple of each live link not yet written, so a link made before the tuple stood is
+  written at its first use, and removes the tuple of a link that ended. A reading and an office token are written as
+  they are issued.
+- **A link presented is asked of the account service,** `POST /relations/checks` for the subject `link:<hash>`, after
+  the token's own check, its row or its signature: a link the account service does not hold, one it answers no
+  for or fails to answer is refused, never taken. Where no account service is named, the token's own check stands
+  alone.
+- **A call naming no owner reads a linked document as its link is judged:** the link of the document, found by the
+  document's number, is asked of the account service the same way. The listing such a call makes is of the
+  documents a live link opens.
+- A token signed before a service started asking is no link of the account service's, and opens nothing once it does.
 
 ## Member shares
 

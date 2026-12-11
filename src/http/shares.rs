@@ -11,9 +11,11 @@ use super::documents::document;
 use super::readers::Reader;
 use crate::Refusal;
 use crate::events::EventKind;
+use crate::links;
 use crate::now_ms;
 use crate::plumbing::http::{Call, ConsoleReach, Refused, Route, Standing, answer};
 use crate::plumbing::openapi::{Operation, json_answer, json_body, query, text_parameter};
+use crate::relations;
 use crate::store::{documents, page_limit, shares};
 use crate::wire::{Share, ShareInput, SharePage, SharesQuery};
 
@@ -62,22 +64,14 @@ async fn no_live_link(db: &DatabaseConnection, token: &str) -> Result<Refused, R
 }
 
 /// The document a live link opens, swept first; a token that names no live link answers what it opened where it
-/// has ended, and nothing at all where it never named one.
+/// has ended, and nothing at all where it never named one. A live link opens it where the account service answers
+/// that the link holds `viewer` on it (`docs/artifact.md`, "Links"), the relation written first where it is not yet.
 pub async fn shared_document(standing: &Standing, token: &str) -> Result<i64, Refused> {
-  sweep(standing).await?;
-
-  let db = standing.db().await?;
-
-  if let Some(link) = shares::by_token(db, token).await? {
-    return Ok(link.document_id);
-  }
-
-  Err(no_live_link(db, token).await?)
+  Ok(shared_row(standing, token).await?.document_id)
 }
 
-/// The live link a token names, as the API answers it, swept first; a token that names no live link answers as
-/// `shared_document` says.
-pub async fn shared_link(standing: &Standing, token: &str) -> Result<Share, Refused> {
+// The row of the live link a token names, which the account service answers holds `viewer` on its document.
+async fn shared_row(standing: &Standing, token: &str) -> Result<shares::Link, Refused> {
   sweep(standing).await?;
 
   let db = standing.db().await?;
@@ -85,7 +79,19 @@ pub async fn shared_link(standing: &Standing, token: &str) -> Result<Share, Refu
     return Err(no_live_link(db, token).await?);
   };
 
-  Ok(link.wire(&standing.settings.share.address))
+  relations::settle(standing).await?;
+
+  if !links::holds(standing, token, "viewer", link.document_id).await? {
+    return Err(Refusal::absent("no live share link has this token").into());
+  }
+
+  Ok(link)
+}
+
+/// The live link a token names, as the API answers it, swept first; a token that names no live link answers as
+/// `shared_document` says.
+pub async fn shared_link(standing: &Standing, token: &str) -> Result<Share, Refused> {
+  Ok(shared_row(standing, token).await?.wire(&standing.settings.share.address))
 }
 
 pub struct ListShares;
@@ -164,6 +170,9 @@ impl Route for MakeShare {
 
     match shares::create(db, asked.document_id, "", now / 1000, expires_at).await? {
       Some(made) => {
+        // The link's own relation is written as the link is made.
+        relations::settle(standing).await?;
+
         let share = made.wire(address);
 
         standing.events.publish(db, EventKind::ShareCreated, scope.as_deref(), &share).await?;

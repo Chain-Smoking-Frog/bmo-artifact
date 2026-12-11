@@ -14,6 +14,7 @@ use super::readers::{AccountReader, Reach, Reader};
 use crate::Refusal;
 use crate::documents::keeper::{Replacing, replace};
 use crate::events::EventKind;
+use crate::links;
 use crate::office::access::{ACCESS_SECONDS, Access};
 use crate::office::editor::{admitted, relay, relay_socket, rest_of, socket_file};
 use crate::office::live::LiveFile;
@@ -149,6 +150,9 @@ impl Route for OpenOffice {
       until,
     });
 
+    // The token is a link: it is written as one, an editor's where it changes the file.
+    links::issued(standing, &token, if editable { "editor" } else { "viewer" }, id, until).await?;
+
     Ok(answer(
       StatusCode::OK,
       &OfficeSession {
@@ -278,16 +282,24 @@ async fn opened(call: &mut Call) -> Result<(i64, i64, Access), Refused> {
   let attachment = call.path_id("attachmentId").await?;
   let asked: OfficeAccessQuery = call.query()?;
 
-  call
+  let unauthorized = || {
+    Refused::new(StatusCode::UNAUTHORIZED, "unauthorized", "the access token is missing, wrong or ended")
+  };
+  let access = call
     .standing()
     .office
     .key
     .opened(&asked.access_token, now_seconds())
     .filter(|access| access.document == id && access.attachment == attachment)
-    .map(|access| (id, attachment, access))
-    .ok_or_else(|| {
-      Refused::new(StatusCode::UNAUTHORIZED, "unauthorized", "the access token is missing, wrong or ended")
-    })
+    .ok_or_else(unauthorized)?;
+  let relation = if access.write { "editor" } else { "viewer" };
+
+  // The token is a link, judged by the account service as it is presented (`docs/artifact.md`, "Links").
+  if !links::holds(call.standing(), &asked.access_token, relation, id).await? {
+    return Err(unauthorized());
+  }
+
+  Ok((id, attachment, access))
 }
 
 fn wopi_parameters(generator: &mut SchemaGenerator) -> Vec<serde_json::Value> {
@@ -524,6 +536,7 @@ impl Route for EditOffice {
       return Err(Refused::bad(format!("{} is no file the office engine changes", kept.attachment.name)));
     }
 
+    let until = now_seconds() + ACCESS_SECONDS;
     let token = office.key.issue(&Access {
       document: id,
       attachment,
@@ -534,8 +547,10 @@ impl Route for EditOffice {
       },
       name: Some(edits.actor_name.trim().to_owned()),
       write: true,
-      until: now_seconds() + ACCESS_SECONDS,
+      until,
     });
+
+    links::issued(standing, &token, "editor", id, until).await?;
     // The file stands open while it is worked, so no other way of writing it lands under the engine meanwhile.
     let _window = office.open_window(id, attachment);
     let mut live = LiveFile::open(office, &office.source(id, attachment), &token).await?;

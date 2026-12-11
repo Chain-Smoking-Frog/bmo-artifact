@@ -218,7 +218,7 @@ const TOKEN: &str = "plumbing-token";
 async fn call_with(method: Method, uri: &str, body: &str, token: Option<&str>) -> (StatusCode, Value) {
   let environment = HashMap::from([("BMO_ARTIFACT_SERVER__TOKEN".to_owned(), TOKEN.to_owned())]);
   let settings = Settings::read(Path::new(ROOT), Some(environment)).expect("the settings read");
-  let router = router(Standing::new(settings).expect("the server stands")).expect("the routes stand");
+  let router = router(Standing::new(settings, None).expect("the server stands")).expect("the routes stand");
   let mut request = Request::builder().method(method).uri(uri);
 
   if let Some(token) = token {

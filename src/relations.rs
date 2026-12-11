@@ -23,7 +23,7 @@ fn relation_of(tuple: &Tuple) -> Relation {
     subject: tuple.subject.clone(),
     relation: tuple.relation.clone(),
     object: tuple.object.clone(),
-    expires_at: None,
+    expires_at: tuple.expires_at,
   }
 }
 

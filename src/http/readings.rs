@@ -11,6 +11,7 @@ use serde_json::json;
 use super::attachments::attachment_bytes;
 use super::files::{Asking, Opened, Reach, any_origin};
 use crate::Refusal;
+use crate::links;
 use crate::plumbing::http::{Call, ConsoleReach, Refused, Route};
 use crate::plumbing::openapi::{
   Operation, bytes_answer, header as header_parameter, id_parameter, query, text_parameter,
@@ -44,6 +45,13 @@ impl Route for ReadReadingAttachment {
       .readings
       .opened(&token, now_seconds())
       .ok_or_else(|| Refused::from(Refusal::absent("the reading token opens nothing")))?;
+
+    // A reading opens a file as its link is judged: the account service answers that it holds `viewer` on the
+    // document (`docs/artifact.md`, "Links").
+    if !links::holds(call.standing(), &token, "viewer", id).await? {
+      return Err(Refusal::absent("the reading token opens nothing").into());
+    }
+
     let reach = Reach::new(Opened::Reading(token), Self::PATH);
 
     Ok(any_origin(attachment_bytes(call.standing(), &asking, id, attachment, &reach).await?))

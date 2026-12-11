@@ -38,9 +38,10 @@ flowchart TD
 - **The wire format is bmo-chat's** (`docs/conventions.md`, 「The common wire format」 and 「API design」):
   camelCase keys, times in epoch milliseconds, ids as signed 64-bit integers, a page as `items` and
   `more`, a failure as a status with `code` and `error`.
-- **Every route takes a bearer token,** as `Authorization: Bearer <token>`: the service's token or the
-  console's, both named by the settings. A missing or wrong token is refused 401 `unauthorized`. The
-  service's token must be named, and with none the server does not start; an empty console token lets no console in.
+- **Every route takes a bearer,** as `Authorization: Bearer <credential>`: the service's token, the console's, or
+  the key of a unit the account service judges (「Callers」). A missing bearer is refused 401 `unauthorized`, and
+  so is a wrong one where no account service is named. The service's token must be named, and with none the server
+  does not start; an empty console token lets no console in.
 - **The service's token reaches every route but the console face,** which takes the console's token alone.
   The console's token reaches only the console face and what its screens use, under the guard 「The console」
   states.
@@ -130,6 +131,27 @@ among them, reaches every document.
   `Owner-Role` is the console face's guard alone, which holds a screen's call to a role allowing `member` (「The
   console」), and decides no document's reach. No body field names a reader or an owner.
 - **The share reads, the share head and the readings** are held to their token alone, whoever reads.
+
+## Callers
+
+- **A unit calls under its own key,** the one `bmo-testbed identity artifact` makes at the data root's
+  `env/identity/artifact.token` and the account service knows each unit's by. The service's and the console's
+  tokens are still taken; a bearer that is neither is asked of the account service, `POST /callers/check` with it
+  as `key`, and an unknown key, or one whose unit does not hold the relation, is refused 403 `forbidden`; where the
+  account service does not answer, 502 `upstream-failed`.
+- **The relation asked is the route's:** `viewer` for `GET`, `HEAD` and `OPTIONS`, `editor` for any other method, on
+  `artifact/screen:*` for the console's screens, which makes the call the console's under the face's guard, and on
+  `artifact/document:*` for every other unit, which makes it the service's. `GET /health` is also open to a unit
+  holding `viewer` on `artifact/health:root`.
+- **A call that names an account or a unit it acts for** needs that right too: `act_for` on `artifact/user:<key>`
+  for `Owner-Key`, and for `Owner-Unit` on `artifact/unit:<number>`; the console never acts for a unit. What the
+  named reader then reaches is decided as 「Readers」 says.
+- **The service declares its own relations** from `relations.toml`, compiled in, as soon as the account service
+  answers: the units that call it and the right each has, and the health route's reader. `PUT /relations/designed`
+  under the service's key replaces the list; a refusal is said once and the service goes on. The relations of
+  links, owners and shares are written when they are made (docs/artifact.md, 「Owners」, 「Links」), not declared.
+- **Without a key** the service runs and answers its tokens; it declares nothing and no unit calls it by a key. With
+  no account service named it asks nothing.
 
 ## The ground
 
@@ -485,7 +507,8 @@ console relays them with no session, as a sandboxed page asks for them with none
 | `GET /player/{token}` | | 200, the player's script, the token being its file's name |
 
 - **A reading token whose signature does not hold, or whose time has passed,** is `not-found`, and so is an
-  attachment of another document.
+  attachment of another document, and one the account service does not hold as a link on the document
+  (docs/artifact.md, 「Links」).
 - **The player's file name** is `bmo-audio-player`, the first sixteen hexadecimal digits of the SHA-256 of
   its bytes and `.js`; it goes out as `text/javascript`, kept a year. Any other name, or a player folder with
   no script, is `not-found`.
@@ -1062,8 +1085,11 @@ else:
   - `POST /relations/checks`, whether a reader holds `editor` and `viewer` on one document, and `admin` on
     `platform:root` for the routes that reach every document (「Readers」);
   - `POST /relations/objects`, the documents of the kind `artifact/document` a reader views and edits, for a list;
-  - `PUT /relations` and `DELETE /relations`, the `owner` and `viewer` relations the documents call for, written and
-    removed (docs/artifact.md, 「Owners」); a 404 is a subject that no longer stands, taken as done;
+  - `PUT /relations` and `DELETE /relations`, the `owner` and `viewer` relations the documents call for, and the
+    links' own (docs/artifact.md, 「Links」), written and removed; a 404 is a subject that no longer stands, taken
+    as done;
+  - `POST /callers/check`, whether the unit a key belongs to holds the relation a call asks (「Callers」);
+  - `PUT /relations/designed`, the relations of `relations.toml`, under the service's key;
   - `GET /users/{user}/unit`, the user's unit, its company and the path from the company down to it: the company of
     a member and of a document's owner, for a member or unit share made;
   - `GET /units/{unit}`, a unit with its company, its name, the path from the company down to it and the units
@@ -1074,6 +1100,8 @@ else:
     name an office file's reader goes by.
   - A 404 is a user or a unit that does not stand; any other failure is refused 502 `upstream-failed`. Nothing it
     answers is kept: each read asks again, so a move or a new unit counts from the next call on.
+  - Every call carries the service's key in `Caller-Key` where it has one, so what it writes stands on
+    `artifact/…` alone.
 - **The delegation chain is reached the same way,** for the setting this service declares (docs/artifact.md, 「The
   setting」):
   - `PUT /chain/kinds/artifact.storage`, the declaration, as the server stands and again where a resolution

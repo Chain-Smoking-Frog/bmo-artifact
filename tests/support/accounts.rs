@@ -5,7 +5,7 @@
 //! unit's relation reaching the people of the units below it, and a platform administrator viewing, editing and
 //! administering everything.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
@@ -14,8 +14,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post, put};
 use bmo_web_client::{
-  Relation, RelationAnswers, RelationChecks, RelationObjects, RelationObjectsAsk, Unit, UnitRef, UserUnit,
-  UserView,
+  CallerAnswer, CallerCheck, DesignedRelation, DesignedRelations, Relation, RelationAnswers,
+  RelationChecks, RelationObjects, RelationObjectsAsk, Unit, UnitRef, UserUnit, UserView,
 };
 use serde_json::json;
 
@@ -45,6 +45,16 @@ pub struct Directory {
   full_names: Mutex<HashMap<String, String>>,
   /// The relations written, each (object, relation, subject).
   relations: Mutex<BTreeSet<(String, String, String)>>,
+  /// The moment each relation written that ends stops holding, in epoch milliseconds.
+  expiries: Mutex<HashMap<(String, String, String), i64>>,
+  /// The namespace each key a unit calls under belongs to.
+  keys: Mutex<HashMap<String, String>>,
+  /// The statuses the next declarations are answered with, in order; one standing past them is accepted.
+  declaring: Mutex<VecDeque<u16>>,
+  /// The declarations accepted, each under the namespace of its key.
+  declared: Mutex<Vec<(String, Vec<DesignedRelation>)>>,
+  /// Every key a call carried in `Caller-Key`, in order.
+  carried: Mutex<Vec<String>>,
 }
 
 /// The object whose `admin` relation is the platform administrator's standing.
@@ -57,6 +67,7 @@ fn implying(relation: &str) -> &'static [&'static str] {
     "editor" => &["editor", "owner"],
     "owner" => &["owner"],
     "admin" => &["admin"],
+    "act_for" => &["act_for"],
     _ => &[],
   }
 }
@@ -104,6 +115,45 @@ impl Directory {
     self.relations.lock().expect("the relations").iter().cloned().collect()
   }
 
+  /// A relation taken away as the account service takes one, outside the service under test.
+  pub fn forget(&self, subject: &str, relation: &str, object: &str) {
+    self.relations.lock().expect("the relations").remove(&(
+      object.to_owned(),
+      relation.to_owned(),
+      subject.to_owned(),
+    ));
+  }
+
+  /// A key the account service knows as the unit `namespace`'s own.
+  pub fn key(&self, key: &str, namespace: &str) {
+    self.keys.lock().expect("the keys").insert(key.to_owned(), namespace.to_owned());
+  }
+
+  /// The statuses the next declarations are answered with, in order.
+  pub fn decline(&self, statuses: &[u16]) {
+    self.declaring.lock().expect("the statuses").extend(statuses.iter().copied());
+  }
+
+  /// The declarations accepted, each the namespace of the key it came under and its lines.
+  pub fn declarations(&self) -> Vec<(String, Vec<DesignedRelation>)> {
+    self.declared.lock().expect("the declarations").clone()
+  }
+
+  /// Every key a call carried in `Caller-Key`, in order.
+  pub fn carried(&self) -> Vec<String> {
+    self.carried.lock().expect("the keys carried").clone()
+  }
+
+  /// The moment a relation written stops holding, in epoch milliseconds, none where it never does.
+  pub fn expiry(&self, subject: &str, relation: &str, object: &str) -> Option<i64> {
+    self
+      .expiries
+      .lock()
+      .expect("the expiries")
+      .get(&(object.to_owned(), relation.to_owned(), subject.to_owned()))
+      .copied()
+  }
+
   /// A relation written as the account service writes one, outside the service under test.
   pub fn relate(&self, subject: &str, relation: &str, object: &str) {
     self.relations.lock().expect("the relations").insert((
@@ -116,7 +166,11 @@ impl Directory {
   // Whether `subject` names a user or a unit by its number. The stand-in writes a relation for any such subject,
   // placed or not, so a test files as any account or unit without placing it first.
   fn stands(subject: &str) -> bool {
-    matches!(subject.split_once(':'), Some(("user" | "unit", id)) if id.parse::<i64>().is_ok())
+    match subject.split_once(':') {
+      Some(("user" | "unit", id)) => id.parse::<i64>().is_ok(),
+      Some(("link", hash)) => hash.len() == 64 && hash.bytes().all(|byte| byte.is_ascii_hexdigit()),
+      _ => false,
+    }
   }
 
   // What `subject` is checked as: a user as themselves and every unit from their own up to their company, a unit as
@@ -127,6 +181,7 @@ impl Directory {
         (vec![subject.to_owned()], self.users.lock().expect("the users").get(user).copied())
       }
       Some(("unit", unit)) => (vec![subject.to_owned()], unit.parse().ok()),
+      Some(("link" | "service", _)) => (vec![subject.to_owned()], None),
       _ => (Vec::new(), None),
     };
 
@@ -154,13 +209,18 @@ impl Directory {
 
     let keys = self.keys(subject);
     let granting = implying(relation);
+    // A relation given on the object standing for a kind holds on every object of it.
+    let kind = object.rsplit_once(':').map(|(kind, _)| format!("{kind}:*"));
+    let now = chrono::Utc::now().timestamp_millis();
 
-    self
-      .relations
-      .lock()
-      .expect("the relations")
-      .iter()
-      .any(|(on, held, by)| on == object && granting.contains(&held.as_str()) && keys.contains(by))
+    self.relations.lock().expect("the relations").iter().any(|(on, held, by)| {
+      let ends = self.expiry(by, held, on);
+
+      (on == object || Some(on) == kind.as_ref())
+        && granting.contains(&held.as_str())
+        && keys.contains(by)
+        && ends.is_none_or(|ends| ends > now)
+    })
   }
 
   // The units from the company down to `unit`, none where it does not stand.
@@ -222,6 +282,8 @@ impl Directory {
     Router::new()
       .route("/relations", put(write_relation).delete(remove_relation))
       .route("/relations/checks", post(check_relations))
+      .route("/relations/designed", put(declare_relations))
+      .route("/callers/check", post(check_caller))
       .route("/relations/objects", post(relation_objects))
       .with_state(Arc::clone(self))
   }
@@ -336,6 +398,13 @@ async fn unit_picture(
   }
 }
 
+// What a call carried in `Caller-Key`, written down.
+fn carried(directory: &Directory, headers: &HeaderMap) {
+  if let Some(key) = headers.get("caller-key").and_then(|value| value.to_str().ok()) {
+    directory.carried.lock().expect("the keys carried").push(key.to_owned());
+  }
+}
+
 async fn write_relation(
   State(directory): State<Arc<Directory>>,
   headers: HeaderMap,
@@ -344,6 +413,8 @@ async fn write_relation(
   if !admitted(&headers) {
     return refused(StatusCode::UNAUTHORIZED, "unauthorized");
   }
+
+  carried(&directory, &headers);
 
   if asked.object == PLATFORM {
     return refused(StatusCode::FORBIDDEN, "forbidden");
@@ -354,6 +425,15 @@ async fn write_relation(
   }
 
   directory.relate(&asked.subject, &asked.relation, &asked.object);
+
+  if let Some(ends) = asked.expires_at {
+    directory
+      .expiries
+      .lock()
+      .expect("the expiries")
+      .insert((asked.object, asked.relation, asked.subject), ends);
+  }
+
   StatusCode::NO_CONTENT.into_response()
 }
 
@@ -429,4 +509,46 @@ async fn relation_objects(
     objects,
   })
   .into_response()
+}
+
+async fn declare_relations(
+  State(directory): State<Arc<Directory>>,
+  headers: HeaderMap,
+  Json(asked): Json<DesignedRelations>,
+) -> Response {
+  if !admitted(&headers) {
+    return refused(StatusCode::UNAUTHORIZED, "unauthorized");
+  }
+
+  carried(&directory, &headers);
+
+  let key = headers.get("caller-key").and_then(|value| value.to_str().ok()).unwrap_or_default();
+  let namespace = directory.keys.lock().expect("the keys").get(key).cloned();
+  let Some(namespace) = namespace else {
+    return refused(StatusCode::UNAUTHORIZED, "unauthorized");
+  };
+
+  if let Some(status) = directory.declaring.lock().expect("the statuses").pop_front() {
+    return refused(StatusCode::from_u16(status).expect("a status"), "declined");
+  }
+
+  directory.declared.lock().expect("the declarations").push((namespace, asked.relations));
+  StatusCode::NO_CONTENT.into_response()
+}
+
+async fn check_caller(
+  State(directory): State<Arc<Directory>>,
+  headers: HeaderMap,
+  Json(asked): Json<CallerCheck>,
+) -> Response {
+  if !admitted(&headers) {
+    return refused(StatusCode::UNAUTHORIZED, "unauthorized");
+  }
+
+  let caller = directory.keys.lock().expect("the keys").get(&asked.key).cloned();
+  let holds = caller.as_ref().is_some_and(|namespace| {
+    directory.holds(&format!("service:{namespace}"), &asked.relation, &asked.object)
+  });
+
+  Json(CallerAnswer { caller, holds }).into_response()
 }

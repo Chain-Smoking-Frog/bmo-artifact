@@ -76,6 +76,14 @@ id = "migrate"
 command = "bin/bmo-artifact migrate"
 phase = "before-flip"
 
+# This service's own key, made before the flip: the file `bmo-testbed identity` writes under
+# the data root's `env/identity/` and left as it stands, so the relations of `relations.toml` are declared on it and
+# the units that call this service are judged by theirs.
+[[deploy.step]]
+id = "identity"
+phase = "before-flip"
+command = "bmo-testbed identity artifact"
+
 # The Artifact app the console screen is, published on the delegation chain once the service answers ready, from the
 # declaration the release carries, so a person's settings can switch the screen (deploy/app.toml; bmo-pocket's
 # docs/api.md, 「An app on the delegation chain」).
