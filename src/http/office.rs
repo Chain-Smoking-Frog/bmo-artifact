@@ -139,7 +139,8 @@ impl Route for OpenOffice {
       None if !reader.key().is_empty() => standing.accounts.name_of(reader.key()).await.ok().flatten(),
       None => None,
     };
-    let until = now_seconds() + ACCESS_SECONDS;
+    let issued = now_seconds();
+    let until = issued + ACCESS_SECONDS;
     let token = office.key.issue(&Access {
       document: id,
       attachment,
@@ -148,6 +149,7 @@ impl Route for OpenOffice {
       name,
       write: editable,
       until,
+      issued: Some(issued),
     });
 
     // The token is a link: it is written as one, an editor's where it changes the file.
@@ -294,8 +296,9 @@ async fn opened(call: &mut Call) -> Result<(i64, i64, Access), Refused> {
     .ok_or_else(unauthorized)?;
   let relation = if access.write { "editor" } else { "viewer" };
 
-  // The token is a link, judged by the account service as it is presented (`docs/artifact.md`, "Links").
-  if !links::holds(call.standing(), &asked.access_token, relation, id).await? {
+  // The token is a link, judged by the account service as it is presented (`docs/artifact.md`, "Links"), unless it
+  // is a legacy one, judged by its signature and its end alone.
+  if !links::token_holds(call.standing(), &asked.access_token, access.issue(), relation, id).await? {
     return Err(unauthorized());
   }
 
@@ -536,7 +539,8 @@ impl Route for EditOffice {
       return Err(Refused::bad(format!("{} is no file the office engine changes", kept.attachment.name)));
     }
 
-    let until = now_seconds() + ACCESS_SECONDS;
+    let issued = now_seconds();
+    let until = issued + ACCESS_SECONDS;
     let token = office.key.issue(&Access {
       document: id,
       attachment,
@@ -548,6 +552,7 @@ impl Route for EditOffice {
       name: Some(edits.actor_name.trim().to_owned()),
       write: true,
       until,
+      issued: Some(issued),
     });
 
     links::issued(standing, &token, "editor", id, until).await?;

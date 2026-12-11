@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::plumbing::http::{Refused, Standing};
 use crate::relations::{self, object};
+use crate::signing::Issue;
 use crate::store::shares;
 
 /// How many links one question to the account service asks about.
@@ -61,6 +62,22 @@ pub async fn holds(
   let object = object(document);
 
   Ok(relations::holds(standing, &subject(token), &[(relation, &object)]).await?.first() == Some(&true))
+}
+
+/// Whether a signed token opens `document` for `relation`: a token of this release as `holds` answers it; a legacy
+/// one, signed before tokens were written as links, is taken by the signature and the end its caller has checked,
+/// whatever the account service holds, until it ends.
+pub async fn token_holds(
+  standing: &Standing,
+  token: &str,
+  issue: Issue,
+  relation: &str,
+  document: i64,
+) -> Result<bool, Refused> {
+  match issue {
+    Issue::Legacy => Ok(true),
+    Issue::Tracked(_) => holds(standing, token, relation, document).await,
+  }
 }
 
 /// The documents whose live share link the account service answers holds `viewer` on them: the documents a call
