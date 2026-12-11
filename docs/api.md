@@ -135,7 +135,7 @@ among them, reaches every document.
 
 ## Callers
 
-- **A unit calls under its own key,** the one `bmo-testbed identity artifact` makes at the data root's
+- **A unit calls under its own key,** the one the `identity` deploy step makes at the data root's
   `env/identity/artifact.token` and the account service knows each unit's by. The service's and the console's
   tokens are still taken; a bearer that is neither is asked of the account service, `POST /callers/check` with it
   as `key`, and an unknown key, or one whose unit does not hold the relation, is refused 403 `forbidden`; where the
