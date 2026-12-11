@@ -104,8 +104,9 @@ among them, reaches every document.
   service fails, or the settings name none, the call is refused 502 `upstream-failed`.
 - **A call naming no owner** is a call on the service's token with neither header. It reaches the documents a live
   share link opens (「Share links」) and no other, each to read alone, answered with `permission` `read`: it lists
-  them, reads them and everything under them, and keeps a read as the one reader standing for every caller without
-  an account. Every route that files a document or changes one or how it is shared refuses it 403 `forbidden`, the
+  those whose link the account service answers holds `viewer` on them (a link it does not hold, or whose tuple has
+  ended, lists nothing, and one that does not answer refuses the call 502 `upstream-failed`), reads them and everything under them, and keeps a read as the one reader standing for every
+  caller without an account. Every route that files a document or changes one or how it is shared refuses it 403 `forbidden`, the
   sentence saying the call names no owner: `POST /documents`, `POST /publications`, `POST /imports`, every route
   that changes or shares a document an account reader would be refused on where it reads it alone, `PUT
   /storage/{link}` and the routes of 「Removing an account or a unit」.

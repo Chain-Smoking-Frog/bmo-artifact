@@ -428,6 +428,145 @@ async fn a_call_naming_no_owner_reads_a_linked_document_as_its_link_is_judged() 
   assert_eq!(read().await, StatusCode::NOT_FOUND);
 }
 
+// A call naming no owner lists as the links of the documents are judged.
+
+async fn linked(service: &Service, title: &str) -> (i64, String) {
+  let id = service
+    .call(
+      Method::POST,
+      "/documents",
+      Some(
+        json!({ "kind": "record", "title": title, "body": "Words.", "actorName": "tester", "labels": {} }),
+      ),
+    )
+    .await
+    .json()["id"]
+    .as_i64()
+    .expect("an id");
+  let token =
+    service.call(Method::POST, "/shares", Some(json!({ "documentId": id }))).await.json()["token"]
+      .as_str()
+      .expect("a token")
+      .to_owned();
+
+  (id, token)
+}
+
+async fn listed(service: &Service, path: &str, key: &str) -> Vec<i64> {
+  let answer = service.call_naming_no_owner(Method::GET, path, None).await;
+
+  assert_eq!(answer.status, StatusCode::OK, "{path}");
+
+  answer.json()["items"]
+    .as_array()
+    .expect("items")
+    .iter()
+    .map(|item| item[key].as_i64().expect("a number"))
+    .collect()
+}
+
+#[tokio::test]
+async fn a_call_naming_no_owner_lists_only_the_documents_whose_link_the_account_service_holds() {
+  let directory = directory_with_keys();
+  let service = standing_for(&directory).await;
+  let (first, _) = linked(&service, "First").await;
+  let (second, token) = linked(&service, "Second").await;
+
+  assert_eq!(listed(&service, "/documents", "id").await.len(), 2);
+
+  // The second link is no longer one the account service holds, though its row stands.
+  directory.forget(&links::subject(&token), "viewer", &format!("artifact/document:{second}"));
+
+  assert_eq!(listed(&service, "/documents", "id").await, vec![first]);
+  assert_eq!(listed(&service, "/shares", "documentId").await, vec![first]);
+  assert_eq!(
+    service.call_naming_no_owner(Method::GET, "/documents", None).await.json()["items"][0]["permission"],
+    "read"
+  );
+}
+
+#[tokio::test]
+async fn a_link_the_account_service_holds_on_another_document_lists_nothing() {
+  let directory = directory_with_keys();
+  let service = standing_for(&directory).await;
+  let (id, token) = linked(&service, "Linked").await;
+  let other = id + 1_000;
+
+  directory.forget(&links::subject(&token), "viewer", &format!("artifact/document:{id}"));
+  directory.relate(&links::subject(&token), "viewer", &format!("artifact/document:{other}"));
+
+  assert!(listed(&service, "/documents", "id").await.is_empty());
+  assert!(listed(&service, "/shares", "documentId").await.is_empty());
+}
+
+#[tokio::test]
+async fn a_link_that_has_ended_lists_nothing() {
+  let directory = directory_with_keys();
+  let service = standing_for(&directory).await;
+  let (id, token) = linked(&service, "Ending").await;
+
+  assert_eq!(listed(&service, "/documents", "id").await, vec![id]);
+
+  // The account service ends the link's tuple while the row still stands.
+  links::issued(&service.standing, &token, "viewer", id, 1).await.expect("written");
+
+  assert!(listed(&service, "/documents", "id").await.is_empty());
+  assert!(listed(&service, "/shares", "documentId").await.is_empty());
+}
+
+#[tokio::test]
+async fn a_call_naming_no_owner_is_refused_where_the_account_service_does_not_answer_a_listing() {
+  let directory = directory_with_keys();
+  let service = standing_for(&directory).await;
+  let (id, _) = linked(&service, "Linked").await;
+
+  assert_eq!(listed(&service, "/documents", "id").await, vec![id]);
+
+  directory.fail_checks(true);
+
+  for path in ["/documents", "/shares", "/label-values?key=x", "/document-reads"] {
+    let answer = service.call_naming_no_owner(Method::GET, path, None).await;
+
+    assert_eq!(answer.status, StatusCode::BAD_GATEWAY, "{path}");
+  }
+}
+
+#[tokio::test]
+async fn a_service_naming_no_account_service_lists_what_a_live_link_opens_by_its_row() {
+  let service = Service::with_accounts("").await;
+
+  for (title, token) in [("Linked", "l".repeat(32)), ("Alone", String::new())] {
+    let id = service
+      .scratch
+      .count(
+        r#"INSERT INTO "searches" ("query", "title", "document", "started_depth", "status", "started_at", "documented", "kind")
+           VALUES ($1, $1, 'file.md', 'search', 'done', 1700000000, 1, 'record') RETURNING "id""#,
+        vec![title.into()],
+      )
+      .await;
+
+    if !token.is_empty() {
+      service
+        .scratch
+        .run(
+          r#"INSERT INTO "web_search_shares" ("share_token", "search_id", "created_by", "created_at")
+             VALUES ($1, $2, '', 1)"#,
+          vec![token.into(), id.into()],
+        )
+        .await;
+    }
+  }
+
+  let titles = service.call_naming_no_owner(Method::GET, "/documents", None).await.json()["items"]
+    .as_array()
+    .expect("items")
+    .iter()
+    .map(|item| item["title"].as_str().expect("a title").to_owned())
+    .collect::<Vec<_>>();
+
+  assert_eq!(titles, ["Linked"]);
+}
+
 #[tokio::test]
 async fn a_link_made_before_its_relation_stood_is_written_at_its_first_use() {
   let directory = directory_with_keys();

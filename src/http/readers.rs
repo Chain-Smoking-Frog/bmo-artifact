@@ -53,8 +53,9 @@ impl Reach {
   }
 }
 
-/// A reader as a list is read for it: the documents the account service answered it views and edits for one call,
-/// or a call naming no owner.
+/// A reader as a list is read for it: the documents the account service answered it views and edits for one call
+/// (for a call naming no owner, the documents whose link it answered holds `viewer`), or, where no account service is
+/// named, the documents a live link opens by the rows alone.
 pub enum Listing {
   Holding { reads: Held, edits: Held },
   Linked,
@@ -171,16 +172,26 @@ impl Reader {
   }
 
   /// What a list is read for: for an owner the documents the account service answers it views and edits, both asked
-  /// at once after the relations are written; for a call naming no owner nothing asked.
+  /// at once after the relations are written; for a call naming no owner the documents whose live link the account
+  /// service answers holds `viewer` on them, each to read alone. Where no account service is named, a call naming no
+  /// owner reads the documents a live link opens by the rows alone.
   pub async fn listing(&self, standing: &Standing) -> Result<Listing, Refused> {
     let Some(subject) = self.subject() else {
-      return Ok(match self {
-        Self::Keyless => Listing::Linked,
-        _ => Listing::Holding {
+      return match self {
+        Self::Keyless if !standing.accounts.named() => Ok(Listing::Linked),
+        Self::Keyless => {
+          relations::settle(standing).await?;
+
+          Ok(Listing::Holding {
+            reads: Held::Listed(links::opened(standing).await?),
+            edits: Held::Listed(Vec::new()),
+          })
+        }
+        _ => Ok(Listing::Holding {
           reads: Held::Listed(Vec::new()),
           edits: Held::Listed(Vec::new()),
-        },
-      });
+        }),
+      };
     };
 
     relations::settle(standing).await?;

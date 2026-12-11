@@ -8,6 +8,10 @@ use sha2::{Digest, Sha256};
 
 use crate::plumbing::http::{Refused, Standing};
 use crate::relations::{self, object};
+use crate::store::shares;
+
+/// How many links one question to the account service asks about.
+const AT_ONCE: usize = 200;
 
 /// The subject a link token is to the account service: `link:` and the digest of the token in lowercase hex.
 pub fn subject(token: &str) -> String {
@@ -57,4 +61,37 @@ pub async fn holds(
   let object = object(document);
 
   Ok(relations::holds(standing, &subject(token), &[(relation, &object)]).await?.first() == Some(&true))
+}
+
+/// The documents whose live share link the account service answers holds `viewer` on them: the documents a call
+/// naming no owner reads, each judged by its own link's tuple and none taken from the row alone. A link the account
+/// service does not hold or has let end opens nothing; one that does not answer refuses the whole question.
+pub async fn opened(standing: &Standing) -> Result<Vec<i64>, Refused> {
+  let live = shares::live(standing.db().await?, chrono::Utc::now().timestamp()).await?;
+  let mut documents = Vec::new();
+
+  for links in live.chunks(AT_ONCE) {
+    let asked = links
+      .iter()
+      .map(|link| (subject(&link.token), object(link.document_id)))
+      .collect::<Vec<_>>();
+    let answers = standing
+      .accounts
+      .holds(
+        asked
+          .iter()
+          .map(|(subject, object)| Relation {
+            subject: subject.clone(),
+            relation: "viewer".to_owned(),
+            object: object.clone(),
+            expires_at: None,
+          })
+          .collect(),
+      )
+      .await?;
+
+    documents.extend(links.iter().zip(answers).filter(|(_, held)| *held).map(|(link, _)| link.document_id));
+  }
+
+  Ok(documents)
 }
