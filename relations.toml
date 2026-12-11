@@ -1,0 +1,174 @@
+# The relations this service's design needs, declared to the account service as the server stands (docs/api.md,
+# "Callers"). Every object stands in `artifact/`. A document a person or a unit owns, a member or a unit it is
+# shared with, and a link that opens it are written when the document, the share or the link is made, never here.
+
+# The console
+[[relation]]
+subject = "service:web"
+relation = "viewer"
+object = "artifact/screen:*"
+why = "The console's screens read documents, shares, reads and files through it."
+
+[[relation]]
+subject = "service:web"
+relation = "editor"
+object = "artifact/screen:*"
+why = "The console's screens file, change, share and remove documents through it."
+
+[[relation]]
+subject = "service:web"
+relation = "act_for"
+object = "artifact/user:*"
+why = "The console relays the signed-in reader's account number as Owner-Key on every screen call."
+
+# Units that call the document routes
+[[relation]]
+subject = "service:agency"
+relation = "viewer"
+object = "artifact/document:*"
+why = "Reads documents: a supervisor's artifact tool, MCP server and verb read and share documents for the account they act for."
+
+[[relation]]
+subject = "service:agency"
+relation = "editor"
+object = "artifact/document:*"
+why = "Writes documents: a supervisor's artifact tool, MCP server and verb read and share documents for the account they act for."
+
+[[relation]]
+subject = "service:agency"
+relation = "act_for"
+object = "artifact/user:*"
+why = "Names the account it acts for in Owner-Key: a supervisor's artifact tool, MCP server and verb read and share documents for the account they act for."
+
+[[relation]]
+subject = "service:approval"
+relation = "viewer"
+object = "artifact/document:*"
+why = "Reads documents: an approval files and shares the document it drafts for the person who drafted it."
+
+[[relation]]
+subject = "service:approval"
+relation = "editor"
+object = "artifact/document:*"
+why = "Writes documents: an approval files and shares the document it drafts for the person who drafted it."
+
+[[relation]]
+subject = "service:approval"
+relation = "act_for"
+object = "artifact/user:*"
+why = "Names the account it acts for in Owner-Key: an approval files and shares the document it drafts for the person who drafted it."
+
+[[relation]]
+subject = "service:receiver"
+relation = "viewer"
+object = "artifact/document:*"
+why = "Reads documents: the receiver calls the document routes for the account it acts for."
+
+[[relation]]
+subject = "service:receiver"
+relation = "editor"
+object = "artifact/document:*"
+why = "Writes documents: the receiver calls the document routes for the account it acts for."
+
+[[relation]]
+subject = "service:receiver"
+relation = "act_for"
+object = "artifact/user:*"
+why = "Names the account it acts for in Owner-Key: the receiver calls the document routes for the account it acts for."
+
+[[relation]]
+subject = "service:research"
+relation = "viewer"
+object = "artifact/document:*"
+why = "Reads documents: a research run files its result and shares it for the run's owner."
+
+[[relation]]
+subject = "service:research"
+relation = "editor"
+object = "artifact/document:*"
+why = "Writes documents: a research run files its result and shares it for the run's owner."
+
+[[relation]]
+subject = "service:research"
+relation = "act_for"
+object = "artifact/user:*"
+why = "Names the account it acts for in Owner-Key: a research run files its result and shares it for the run's owner."
+
+[[relation]]
+subject = "service:voice"
+relation = "viewer"
+object = "artifact/document:*"
+why = "Reads documents: a voice brief attaches its sound to a document of the account the environment names."
+
+[[relation]]
+subject = "service:voice"
+relation = "editor"
+object = "artifact/document:*"
+why = "Writes documents: a voice brief attaches its sound to a document of the account the environment names."
+
+[[relation]]
+subject = "service:voice"
+relation = "act_for"
+object = "artifact/user:*"
+why = "Names the account it acts for in Owner-Key: a voice brief attaches its sound to a document of the account the environment names."
+
+[[relation]]
+subject = "service:paint"
+relation = "viewer"
+object = "artifact/document:*"
+why = "Reads documents: a drawing attaches its picture to its subject record, which is shared by link."
+
+[[relation]]
+subject = "service:paint"
+relation = "editor"
+object = "artifact/document:*"
+why = "Writes documents: a drawing attaches its picture to its subject record, which is shared by link."
+
+[[relation]]
+subject = "service:paint"
+relation = "act_for"
+object = "artifact/user:*"
+why = "Names the account it acts for in Owner-Key: a drawing attaches its picture to its subject record, which is shared by link."
+
+[[relation]]
+subject = "service:news"
+relation = "viewer"
+object = "artifact/document:*"
+why = "Reads documents: an edition is filed as a document and shared by link."
+
+[[relation]]
+subject = "service:news"
+relation = "editor"
+object = "artifact/document:*"
+why = "Writes documents: an edition is filed as a document and shared by link."
+
+[[relation]]
+subject = "service:news"
+relation = "act_for"
+object = "artifact/user:*"
+why = "Names the account it acts for in Owner-Key: an edition is filed as a document and shared by link."
+
+[[relation]]
+subject = "service:agency"
+relation = "act_for"
+object = "artifact/unit:*"
+why = "A supervisor filed under an organisation unit acts for the unit through Owner-Unit."
+
+# Health
+[[relation]]
+subject = "service:testbed"
+relation = "viewer"
+object = "artifact/health:root"
+why = "The testbed's health check reads GET /health."
+
+# no relation: a share link, a reading and an office access token are each written as `link:<sha256 of the token>` on
+#   the one document it opens when it is made (viewer, or editor for a token that writes), ending with the token.
+# no relation: the player script, the office formats and the document kinds and storage places are static catalogues
+#   with no document behind them; whoever passes the screens or the document classes above reads them.
+# no relation: the office engine calls back under the access token of the file it opens, judged as a link.
+# no relation: the `bmo-artifact` command and the tool host's `artifact-tool` read the service's own settings file, an
+#   operating-system file mode, and call the routes as the unit that runs them.
+# no relation: the whole-machine file ground (`BMO_TASK_LOCKED`, the receiver's answer, `GET /ground`) is a file
+#   permission of the machine, decided by the receiver, between no two principals of the platform.
+# no relation: outgoing calls to Microsoft Graph, to a page-token service and to the page reader are calls to
+#   services outside the platform's relations.

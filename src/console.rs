@@ -3,10 +3,16 @@
 //! the bundle's files and their guard; and how a deployment's console probe reaches the service.
 
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::Arc;
 
-use bmo_console_face::{BundleFolder, ConsoleFace, ConsoleFaceError};
+use async_trait::async_trait;
+use bmo_console_face::{
+  BundleFolder, Call, Console as KeyedConsole, ConsoleCredential, ConsoleFace, ConsoleFaceError,
+};
 use serde_json::{Value, json};
 
+use crate::accounts::Accounts;
+use crate::designed::{SCREENS, relation_for};
 use crate::http::share_head::SHARE_HEAD;
 use crate::http::share_reads::SHARE_READS;
 use crate::settings::{Console, Settings};
@@ -39,16 +45,49 @@ pub fn declaration(calls: &[String]) -> Value {
   })
 }
 
+/// The console as a unit calling under a key of its own: whether the account service answers that the unit the key
+/// belongs to holds the relation the call's method asks, `viewer` to read and `editor` to write, on the screens.
+struct Keyed {
+  accounts: Accounts,
+  /// The service's token, which is no key and is never asked of the account service.
+  service_token: String,
+}
+
+#[async_trait]
+impl KeyedConsole for Keyed {
+  async fn admits(&self, key: &str, call: &Call<'_>) -> bool {
+    if key == self.service_token {
+      return false;
+    }
+
+    self
+      .accounts
+      .caller_holds(key, relation_for(call.method), SCREENS)
+      .await
+      .unwrap_or(false)
+  }
+}
+
 /// The face the settings' console stands on: none where they name no console token, or the face's refusal of
-/// the bundle folder or the declaration.
-pub fn face(console: &Console) -> Result<Option<ConsoleFace>, ConsoleFaceError> {
+/// the bundle folder or the declaration. It is guarded by the console's token, and by a key the account service
+/// answers holds a relation on the screens, asked of `accounts`; `service_token` is the service's own, which is
+/// never taken for a key.
+pub fn face(
+  console: &Console,
+  accounts: &Accounts,
+  service_token: &str,
+) -> Result<Option<ConsoleFace>, ConsoleFaceError> {
   if console.token.is_empty() {
     return Ok(None);
   }
 
   let folder = BundleFolder::new(&console.bundle, MODULE_FILE, WORDS_FILE).with_stylesheet(STYLESHEET_FILE);
+  let credential = ConsoleCredential::new(&console.token).with_console(Arc::new(Keyed {
+    accounts: accounts.clone(),
+    service_token: service_token.to_owned(),
+  }));
 
-  ConsoleFace::new(&declaration(&console.calls).to_string(), &folder, &console.token).map(Some)
+  ConsoleFace::new(&declaration(&console.calls).to_string(), &folder, credential).map(Some)
 }
 
 /// A word of the bundle's words by its dotted key, in the locale `language` names, else in English.

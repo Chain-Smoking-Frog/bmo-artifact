@@ -8,6 +8,7 @@ use crate::support;
 use axum::http::{Method, StatusCode};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use bmo_artifact::links;
 use bmo_artifact::readings::{READING_SECONDS, ReadingKey};
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -181,6 +182,12 @@ async fn a_reading_opens_its_one_document_and_nothing_once_forged_or_ended() {
   let key = &service.standing.readings;
   let now = bmo_artifact::readings::now_seconds();
   let token = key.issue(id, now);
+
+  // A reading is a link of the account service's, written as it is issued.
+  links::issued(&service.standing, &token, "viewer", id, now + READING_SECONDS)
+    .await
+    .expect("written");
+
   let read = |path: String| {
     let service = &service;
 

@@ -6,8 +6,8 @@
 
 use axum::http::StatusCode;
 use bmo_web_client::{
-  AccountClient, ChainEntry, ChainResolveAsk, ChainValueAsk, ClientFailure, KeptPicture, Relation,
-  RelationChecks, RelationObjects, RelationObjectsAsk,
+  AccountClient, CallerCheck, ChainEntry, ChainResolveAsk, ChainValueAsk, ClientFailure, DesignedRelation,
+  DesignedRelations, KeptPicture, Relation, RelationChecks, RelationObjects, RelationObjectsAsk,
 };
 use serde_json::Value;
 
@@ -53,6 +53,15 @@ impl Accounts {
     };
 
     Self { client }
+  }
+
+  /// The same service called under this service's own key, which every call to it then carries, so a relation it
+  /// writes stands on `artifact/…` alone and a declaration is taken as this service's.
+  #[must_use]
+  pub fn with_key(self, key: &str) -> Self {
+    Self {
+      client: self.client.map(|client| client.map(|client| client.with_caller_key(key))),
+    }
   }
 
   // The service named, refused where none is or its address does not read.
@@ -104,6 +113,31 @@ impl Accounts {
         status: NOT_FOUND, ..
       }) => Ok(()),
       Err(why) => Err(failed(why)),
+    }
+  }
+
+  /// Whether the unit the `key` belongs to holds `relation` on `object`, as the account service answers it; no for a
+  /// key it does not know. Refused where no account service is named or it fails, so a caller it does not answer
+  /// for is no caller.
+  pub async fn caller_holds(&self, key: &str, relation: &str, object: &str) -> Result<bool, Refusal> {
+    let ask = CallerCheck {
+      key: key.to_owned(),
+      relation: relation.to_owned(),
+      object: object.to_owned(),
+      acting_for: None,
+    };
+
+    Ok(self.client()?.check_caller(&ask).await.map_err(failed)?.holds)
+  }
+
+  /// The relations this service's design needs, declared under its key, replacing what it declared before.
+  pub async fn declare_relations(&self, lines: Vec<DesignedRelation>) -> Result<(), ClientFailure> {
+    match &self.client {
+      Ok(Some(client)) => client.put_designed(&DesignedRelations { relations: lines }).await,
+      Ok(None) => Ok(()),
+      Err(why) => {
+        Err(ClientFailure::Unreadable(format!("the account service's address does not read: {why}")))
+      }
     }
   }
 

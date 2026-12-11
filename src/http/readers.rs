@@ -7,10 +7,12 @@ use bmo_console_face::OWNER_KEY_HEADER;
 
 use super::documents::{self, document};
 use crate::Refusal;
+use crate::links;
 use crate::plumbing::http::{Call, Credential, Refused, Standing};
 use crate::relations::{self, Held, PLATFORM};
 use crate::store::documents as rows;
 use crate::store::reach::{self, Owner};
+use crate::store::shares;
 use crate::wire::{OWNER_UNIT_HEADER, Permission};
 
 /// Who a call reads for.
@@ -199,7 +201,7 @@ impl Reader {
 
     let Some(subject) = self.subject() else {
       return match self {
-        Self::Keyless if linked => Ok(Reach::Shared(Permission::Read)),
+        Self::Keyless if linked => Self::linked(standing, id).await,
         _ => Err(documents::absent(id)),
       };
     };
@@ -213,6 +215,23 @@ impl Reader {
       [true, _] => Ok(Reach::Whole),
       [false, true] => Ok(Reach::Shared(Permission::Read)),
       _ => Err(documents::absent(id)),
+    }
+  }
+
+  // A call naming no owner reads a document its live link opens as that link is judged: the account service answers
+  // that the link holds `viewer` on it, the relation written first where it is not yet. A document whose link the
+  // account service does not answer for is one that does not stand.
+  async fn linked(standing: &Standing, id: i64) -> Result<Reach, Refused> {
+    let link = shares::of_document(standing.db().await?, id)
+      .await?
+      .ok_or_else(|| documents::absent(id))?;
+
+    relations::settle(standing).await?;
+
+    if links::holds(standing, &link.token, "viewer", id).await? {
+      Ok(Reach::Shared(Permission::Read))
+    } else {
+      Err(documents::absent(id))
     }
   }
 

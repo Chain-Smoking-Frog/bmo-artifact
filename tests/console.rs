@@ -9,9 +9,10 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use axum::http::{Method, StatusCode};
+use bmo_artifact::accounts::Accounts;
 use bmo_artifact::console;
 use bmo_artifact::http::share_reads::SHARE_READS;
-use bmo_artifact::settings::{Console, Settings};
+use bmo_artifact::settings::{self, Console, Settings};
 use bmo_console_face::read_manifest;
 use serde_json::json;
 use support::ROOT;
@@ -53,11 +54,15 @@ fn the_manifest_names_the_calls_the_settings_name() {
     std::fs::write(folder.path().join(name), bytes).expect("a file");
   }
 
-  let face = console::face(&Console {
-    token: CONSOLE_TOKEN.to_owned(),
-    bundle: folder.path().to_path_buf(),
-    calls: vec!["gate".to_owned()],
-  })
+  let face = console::face(
+    &Console {
+      token: CONSOLE_TOKEN.to_owned(),
+      bundle: folder.path().to_path_buf(),
+      calls: vec!["gate".to_owned()],
+    },
+    &Accounts::of(&settings::Accounts::default()),
+    TOKEN,
+  )
   .expect("the face stands")
   .expect("a face");
 
@@ -78,11 +83,14 @@ fn no_face_stands_without_a_console_token_or_over_a_bundle_naming_no_layer() {
     calls: Vec::new(),
   };
 
-  assert!(matches!(console::face(&console("")), Ok(None)));
-  assert!(console::face(&console(CONSOLE_TOKEN)).is_err());
+  let accounts = Accounts::of(&settings::Accounts::default());
+
+  assert!(matches!(console::face(&console(""), &accounts, TOKEN), Ok(None)));
+  assert!(console::face(&console(CONSOLE_TOKEN), &accounts, TOKEN).is_err());
 }
 
-// Where no face stands the console is left with nothing, so it leaves the service out.
+// Where no face stands the console is left with nothing, so it leaves the service out: its token is no key the
+// account service knows, which the stand-in answers as it does any bearer that is none of the settings' tokens.
 #[tokio::test]
 async fn where_no_face_stands_the_console_token_reaches_nothing() {
   let service = Service::with_console(&[("bundle.js", MODULE), ("words.json", WORDS)]).await;
@@ -92,7 +100,7 @@ async fn where_no_face_stands_the_console_token_reaches_nothing() {
       .call_by(Some(CONSOLE_TOKEN), Method::GET, path, None, &[("owner-role", "member")])
       .await;
 
-    assert_eq!(refused.status, StatusCode::UNAUTHORIZED, "{path}");
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{path}");
   }
 
   let answered = service.call_by(Some(TOKEN), Method::GET, "/documents", None, &[]).await;

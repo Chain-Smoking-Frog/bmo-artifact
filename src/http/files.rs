@@ -16,9 +16,10 @@ use super::hosted_page::{
 };
 use crate::Refusal;
 use crate::helpers::picture;
+use crate::links;
 use crate::places::{self, Located};
 use crate::plumbing::http::{Call, Refused, Standing};
-use crate::readings::now_seconds;
+use crate::readings::{READING_SECONDS, now_seconds};
 use crate::store::attachments;
 use crate::wire::ContentQuery;
 
@@ -179,7 +180,15 @@ pub async fn page_sounds(
 ) -> Result<PageSounds, Refused> {
   let up = reach.up();
   let opened = match &reach.opened {
-    Opened::Console => format!("readings/{}", standing.readings.issue(document, now_seconds())),
+    Opened::Console => {
+      let now = now_seconds();
+      let token = standing.readings.issue(document, now);
+
+      // The reading is a link: it is written as one, ending where the reading ends.
+      links::issued(standing, &token, "viewer", document, now + READING_SECONDS).await?;
+
+      format!("readings/{token}")
+    }
     Opened::Share(token) => format!("shares/{token}"),
     Opened::Reading(token) => format!("readings/{token}"),
   };

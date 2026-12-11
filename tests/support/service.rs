@@ -210,6 +210,8 @@ pub struct Service {
   pub directory: Option<Arc<Directory>>,
   /// The settings the test sets beside the ones every test's service stands on.
   extra: Vec<(String, String)>,
+  /// The key the service calls the account service under, where the test gives it one.
+  key: Option<String>,
   router: Router,
 }
 
@@ -241,7 +243,22 @@ impl Service {
   pub async fn with_settings(accounts: &str, extra: &[(&str, String)]) -> Self {
     let extra = extra.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect();
 
-    Self::with_extra(&built_bundle(), &[], Some(accounts), extra).await
+    Self::with_extra(&built_bundle(), &[], Some(accounts), extra, None).await
+  }
+
+  /// The service over a built bundle, asking the stand-in account service `directory` places, which knows it by
+  /// `key` as the unit `artifact`.
+  pub async fn with_key(directory: &Arc<Directory>, key: &str) -> Self {
+    directory.key(key, "artifact");
+
+    Self::with_extra(
+      &built_bundle(),
+      &[],
+      Some(&directory.listening().await),
+      Vec::new(),
+      Some(key.to_owned()),
+    )
+    .await
   }
 
   /// The service over a console bundle folder holding these files, by name, and an empty player folder.
@@ -259,7 +276,7 @@ impl Service {
     player: &[(&str, &[u8])],
     accounts: Option<&str>,
   ) -> Self {
-    Self::with_extra(bundle, player, accounts, Vec::new()).await
+    Self::with_extra(bundle, player, accounts, Vec::new(), None).await
   }
 
   async fn with_extra(
@@ -267,6 +284,7 @@ impl Service {
     player: &[(&str, &[u8])],
     accounts: Option<&str>,
     extra: Vec<(String, String)>,
+    key: Option<String>,
   ) -> Self {
     let scratch = Scratch::new().await;
     let directory = match accounts {
@@ -292,8 +310,8 @@ impl Service {
     environment.extend(extra.iter().cloned());
     let settings = Settings::read(Path::new(ROOT), Some(environment)).expect("the settings read");
     let web = Arc::new(Web::default());
-    let standing =
-      Standing::with_reader(settings, Arc::clone(&web) as Arc<dyn PageReader>).expect("it stands");
+    let standing = Standing::build(settings, Arc::clone(&web) as Arc<dyn PageReader>, key.as_deref())
+      .expect("it stands");
     let router = router(standing.clone()).expect("the routes stand");
 
     Self {
@@ -306,6 +324,7 @@ impl Service {
       accounts: accounts.map(str::to_owned),
       directory,
       extra,
+      key,
       router,
     }
   }
@@ -325,7 +344,8 @@ impl Service {
 
     let settings = Settings::read(Path::new(ROOT), Some(environment)).expect("the settings read");
     let standing =
-      Standing::with_reader(settings, Arc::clone(&self.web) as Arc<dyn PageReader>).expect("it stands");
+      Standing::build(settings, Arc::clone(&self.web) as Arc<dyn PageReader>, self.key.as_deref())
+        .expect("it stands");
 
     self.router = router(standing.clone()).expect("the routes stand");
     self.standing = Arc::new(standing);

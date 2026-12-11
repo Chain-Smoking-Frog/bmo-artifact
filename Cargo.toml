@@ -27,6 +27,8 @@ test = false
 # A kept AVIF picture's container.
 avif-parse = "2.1.0"
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
+# The console admitted under a key, which the console face asks through a trait of this kind.
+async-trait = "0.1.92"
 # A share link's token, and the bytes a tool or an attachment carries.
 base64 = "0.22.1"
 # The road between units of one machine: the socket beside this service's port, and the socket beside each unit it calls.
@@ -97,6 +99,8 @@ thiserror = "2.0.21"
 tokio = { version = "1.53.3", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "test-util", "time"] }
 # The office engine's socket a browser's is handed on to.
 tokio-tungstenite = "0.29.0"
+# The relations this service declares, read from `relations.toml`.
+toml = { version = "0.8.23", default-features = false, features = ["parse"] }
 # A kept file's name in its composed form.
 unicode-normalization = "0.1.25"
 # Whether a text reads as a web address, as a browser reads one; and a scratch database's address in the
@@ -109,7 +113,6 @@ yuv = "0.8.19"
 # The repository checks read Rust files and manifests through their own libraries.
 syn = { version = "2.0.119", features = ["full", "visit"] }
 tempfile = "3.27.0"
-toml = { version = "0.8.23", default-features = false, features = ["parse"] }
 tower = { version = "0.5.2", features = ["util"] }
 
 [[test]]

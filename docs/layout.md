@@ -20,6 +20,7 @@ rustfmt.toml
 settings.toml
 settings.local.toml.example
 testbed.toml
+relations.toml
 src/
   lib.rs
   bin/
@@ -32,7 +33,9 @@ src/
   client.rs                the service's own Rust client, one method a route
   events.rs                the event kinds and the publisher every change goes through
   reader.rs                the page reader, over bmo-explorer's client
-  accounts.rs              the account service, over bmo-web's client: the units a reader stands under, a company and its tree, the storage setting
+  accounts.rs              the account service, over bmo-web's client: the units a reader stands under, a company and its tree, the storage setting, a caller's key asked, the design declared
+  designed.rs              the relations of `relations.toml`, compiled in and declared, and the key the service calls under
+  links.rs                 a share link, a reading and an office token as links of the account service's: written when issued, asked when presented
   wording.rs               the document wording file and its English default
   design.rs                the document design read from client/design/document.json, and a page's sheet
   console.rs               the declaration and bundle folder the console face is built from, and how a deployment reaches it
@@ -120,8 +123,9 @@ The plumbing is what every command and every route stands on, and it knows none 
 - **A call** carries the request and what the server stands on: the settings, the database, the wording,
   the page reader, the preview cache and the event publisher. A route reads its path's keys, its query and
   its JSON body each as its own type, and a request not of that shape is refused `bad-request`.
-- **Every call presents a bearer token** the settings name, the service's or the console's, the console's only
-  while a console face stands; a route answers only past that check and, for the console's, past the face's
+- **Every call presents a bearer:** a token the settings name, the service's or the console's, the console's only
+  while a console face stands, or the key of a unit the account service answers holds the relation the route asks
+  (docs/api.md, "Callers"); a route answers only past that check and, for the console's, past the face's
   guard and the reach the route declares. The face's own routes stand beside the router, behind the face's
   guard alone. A method and path no route
   answers is `no-route`.
