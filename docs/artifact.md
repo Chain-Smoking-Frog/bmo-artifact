@@ -384,8 +384,13 @@ settings; no other unit reads or writes the database, and no other unit writes a
   for or fails to answer is refused, never taken. Where no account service is named, the token's own check stands
   alone.
 - **A call naming no owner reads a linked document as its link is judged:** the link of the document, found by the
-  document's number, is asked of the account service the same way. The listing such a call makes is of the
-  documents a live link opens.
+  document's number, is asked of the account service the same way.
+- **The listing a call naming no owner makes is of the documents whose link the account service holds:** each live
+  link's `viewer` on its document is asked in one batch, after the pass, and only the documents it answers yes for are
+  listed, searched or counted, in `GET /documents`, `GET /shares`, the label values and the reads. A link the account
+  service does not hold, one that has ended there or in its row, lists nothing; an account service that does not
+  answer refuses the call 502, never listing. Where no account service is named, a live link's row alone opens its
+  document.
 - A token signed before a service started asking is no link of the account service's, and opens nothing once it does.
 
 ## Member shares

@@ -213,6 +213,23 @@ pub async fn list(
   Ok((links, more))
 }
 
+/// Every live link, each the one of its document, as the rows stand at `now` in epoch seconds: those with no end and
+/// those whose end is still to come.
+pub async fn live(db: &impl ConnectionTrait, now: i64) -> Result<Vec<Link>, Refusal> {
+  all(
+    db,
+    &format!(
+      r#"SELECT {COLUMNS} FROM "web_search_shares" WHERE "expires_at" IS NULL OR "expires_at" > $1
+          ORDER BY "created_at", "share_token""#
+    ),
+    vec![now.into()],
+  )
+  .await?
+  .iter()
+  .map(link_of)
+  .collect()
+}
+
 /// The link of one document as its row stands.
 pub async fn of_document(db: &impl ConnectionTrait, document_id: i64) -> Result<Option<Link>, Refusal> {
   one(

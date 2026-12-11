@@ -43,7 +43,7 @@ impl<'a> Owner<'a> {
 pub enum Reader<'a> {
   /// An account or a unit, by the documents the account service answers it views and edits.
   Holding { reads: &'a Held, edits: &'a Held },
-  /// A call naming no owner, which reads what a live share link opens.
+  /// A call naming no owner where no account service is named, which reads what a live share link's row opens.
   Linked,
 }
 

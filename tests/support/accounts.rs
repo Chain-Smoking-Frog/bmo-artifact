@@ -6,6 +6,7 @@
 //! administering everything.
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
@@ -55,6 +56,8 @@ pub struct Directory {
   declared: Mutex<Vec<(String, Vec<DesignedRelation>)>>,
   /// Every key a call carried in `Caller-Key`, in order.
   carried: Mutex<Vec<String>>,
+  /// Whether the checks of relations are answered 503, as by an account service that is down.
+  failing: AtomicBool,
 }
 
 /// The object whose `admin` relation is the platform administrator's standing.
@@ -132,6 +135,11 @@ impl Directory {
   /// The statuses the next declarations are answered with, in order.
   pub fn decline(&self, statuses: &[u16]) {
     self.declaring.lock().expect("the statuses").extend(statuses.iter().copied());
+  }
+
+  /// Makes the checks of relations fail, or answer again.
+  pub fn fail_checks(&self, failing: bool) {
+    self.failing.store(failing, Ordering::SeqCst);
   }
 
   /// The declarations accepted, each the namespace of the key it came under and its lines.
@@ -461,6 +469,10 @@ async fn check_relations(
 ) -> Response {
   if !admitted(&headers) {
     return refused(StatusCode::UNAUTHORIZED, "unauthorized");
+  }
+
+  if directory.failing.load(Ordering::SeqCst) {
+    return refused(StatusCode::SERVICE_UNAVAILABLE, "unavailable");
   }
 
   let allowed = asked
