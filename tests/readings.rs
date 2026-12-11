@@ -10,6 +10,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bmo_artifact::links;
 use bmo_artifact::readings::{READING_SECONDS, ReadingKey};
+use bmo_artifact::signing::Issue;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use support::service::{CONSOLE_TOKEN, Service};
@@ -194,11 +195,11 @@ async fn a_reading_opens_its_one_document_and_nothing_once_forged_or_ended() {
     async move { service.call_by(Some(CONSOLE_TOKEN), Method::GET, &path, None, &[]).await.status }
   };
 
-  assert_eq!(key.opened(&token, now), Some(id));
+  assert_eq!(key.opened(&token, now), Some((id, Issue::Tracked(now))));
   assert_eq!(read(format!("/readings/{token}/attachments/{sound}")).await, StatusCode::OK);
   // Another document's file is not the reading's.
   assert_eq!(read(format!("/readings/{token}/attachments/{elsewhere}")).await, StatusCode::NOT_FOUND);
-  assert_eq!(key.opened(&key.issue(other, now), now), Some(other));
+  assert_eq!(key.opened(&key.issue(other, now), now), Some((other, Issue::Tracked(now))));
 
   // Signed with another key, or changed by a byte, it opens nothing.
   let forged = ReadingKey::of("another service's token").expect("a key").issue(id, now);
@@ -214,7 +215,7 @@ async fn a_reading_opens_its_one_document_and_nothing_once_forged_or_ended() {
   assert_eq!(key.opened("short", now), None);
 
   // It lasts its twelve hours and no longer.
-  assert_eq!(key.opened(&token, now + READING_SECONDS - 1), Some(id));
+  assert_eq!(key.opened(&token, now + READING_SECONDS - 1), Some((id, Issue::Tracked(now))));
   assert_eq!(key.opened(&token, now + READING_SECONDS), None);
   assert_eq!(key.opened(&key.issue(id, now - READING_SECONDS), now), None);
 }
@@ -224,10 +225,102 @@ async fn a_key_drawn_from_the_services_token_outlives_a_restart() {
   let before = ReadingKey::of("token").expect("a key");
   let after = ReadingKey::of("token").expect("a key");
 
-  assert_eq!(after.opened(&before.issue(5, 100), 100), Some(5));
+  assert_eq!(after.opened(&before.issue(5, 100), 100), Some((5, Issue::Tracked(100))));
 }
 
 #[test]
 fn no_key_is_drawn_without_the_services_token() {
   assert!(ReadingKey::of("").is_err());
+}
+
+// A reading handed out before tokens were written as links, and what the transition leaves it
+// (`docs/artifact.md`, "Links").
+#[tokio::test]
+async fn a_reading_signed_before_links_opens_its_document_by_its_signature_until_it_ends() {
+  let service = service().await;
+  let (id, sound) = filed(&service).await;
+  let (_, elsewhere) = filed(&service).await;
+  let key = &service.standing.readings;
+  let now = bmo_artifact::readings::now_seconds();
+  let legacy = key.issue_legacy(id, now);
+  let read = |token: String, file: i64| {
+    let service = &service;
+
+    async move {
+      service
+        .call_by(
+          Some(CONSOLE_TOKEN),
+          Method::GET,
+          &format!("/readings/{token}/attachments/{file}"),
+          None,
+          &[],
+        )
+        .await
+        .status
+    }
+  };
+
+  assert_eq!(key.opened(&legacy, now), Some((id, Issue::Legacy)));
+  // No tuple stands at the account service for it, and it opens the document it names and no other.
+  assert!(!links::holds(&service.standing, &legacy, "viewer", id).await.expect("asked"));
+  assert_eq!(read(legacy.clone(), sound).await, StatusCode::OK);
+  assert_eq!(read(legacy.clone(), elsewhere).await, StatusCode::NOT_FOUND);
+  // It lasts to the second it was signed to end at, and then opens nothing.
+  assert_eq!(key.opened(&legacy, now + READING_SECONDS - 1), Some((id, Issue::Legacy)));
+  assert_eq!(key.opened(&legacy, now + READING_SECONDS), None);
+
+  let ended = key.issue_legacy(id, now - READING_SECONDS - 1);
+
+  assert_eq!(key.opened(&ended, now), None);
+  assert_eq!(read(ended, sound).await, StatusCode::NOT_FOUND);
+
+  // Signed with another key it is no legacy token either.
+  let forged = ReadingKey::of("another service's token").expect("a key").issue_legacy(id, now);
+
+  assert_eq!(read(forged, sound).await, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_reading_carrying_its_issue_second_is_judged_by_its_link_never_by_its_signature_alone() {
+  let service = service().await;
+  let (id, sound) = filed(&service).await;
+  let key = &service.standing.readings;
+  let now = bmo_artifact::readings::now_seconds();
+  let read = |token: String| {
+    let service = &service;
+
+    async move {
+      service
+        .call_by(
+          Some(CONSOLE_TOKEN),
+          Method::GET,
+          &format!("/readings/{token}/attachments/{sound}"),
+          None,
+          &[],
+        )
+        .await
+        .status
+    }
+  };
+
+  // Signed and unexpired, but no tuple stands for it.
+  let unwritten = key.issue(id, now);
+
+  assert_eq!(read(unwritten).await, StatusCode::NOT_FOUND);
+
+  // Its tuple has ended at the account service.
+  let ended = key.issue(id, now + 1);
+
+  links::issued(&service.standing, &ended, "viewer", id, 1).await.expect("written");
+
+  assert_eq!(read(ended).await, StatusCode::NOT_FOUND);
+
+  // Its tuple stands: it opens.
+  let written = key.issue(id, now + 2);
+
+  links::issued(&service.standing, &written, "viewer", id, now + READING_SECONDS)
+    .await
+    .expect("written");
+
+  assert_eq!(read(written).await, StatusCode::OK);
 }

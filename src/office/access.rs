@@ -1,10 +1,10 @@
 //! The token that opens one kept file to the engine for one reader: the document, the file, the account or the unit
-//! it acts for, whether it may change the file and the second it ends, sealed with the service's key
-//! (`crate::signing`). The engine hands it back on every call it makes for the file.
+//! it acts for, whether it may change the file, the second it ends and the second it was issued, sealed with the
+//! service's key (`crate::signing`). The engine hands it back on every call it makes for the file.
 
 use serde::{Deserialize, Serialize};
 
-use crate::signing::{NoServiceToken, SigningKey};
+use crate::signing::{Issue, NoServiceToken, SigningKey};
 
 /// How long a token lasts, in seconds: ten hours, a working day at one file.
 pub const ACCESS_SECONDS: i64 = 10 * 60 * 60;
@@ -31,9 +31,18 @@ pub struct Access {
   /// The second it ends, in epoch seconds.
   #[serde(rename = "u")]
   pub until: i64,
+  /// The second it was issued, in epoch seconds: none on a token signed before links were written for tokens, the
+  /// legacy kind (`Issue`).
+  #[serde(rename = "i", default, skip_serializing_if = "Option::is_none")]
+  pub issued: Option<i64>,
 }
 
 impl Access {
+  /// How this token stands with the account service.
+  pub fn issue(&self) -> Issue {
+    self.issued.map_or(Issue::Legacy, Issue::Tracked)
+  }
+
   /// Who the engine is told reads the file: the account, else the unit, by a name of its own.
   pub fn user_id(&self) -> String {
     match self.unit {

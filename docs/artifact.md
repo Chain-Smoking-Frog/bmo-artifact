@@ -391,7 +391,14 @@ settings; no other unit reads or writes the database, and no other unit writes a
   service does not hold, one that has ended there or in its row, lists nothing; an account service that does not
   answer refuses the call 502, never listing. Where no account service is named, a live link's row alone opens its
   document.
-- A token signed before a service started asking is no link of the account service's, and opens nothing once it does.
+- **A reading and an office token carry the second they were issued,** signed with the rest. One that carries it is
+  judged as above: with no tuple, or with an ended one, it opens nothing.
+- **A token signed before that claim stood is the legacy kind** (every reading and office token handed out before
+  tokens were written as links, none of which has a tuple). It opens exactly the document, and for office the file
+  and the permission, it was signed for, judged by its signature and its end alone, and the account service is not
+  asked about it. No token is issued without the claim, so no new token is of this kind. The transition ends with the
+  expiry of the last legacy token, twelve hours after the release for a reading and ten for an office token; nothing
+  is removed then.
 
 ## Member shares
 
@@ -570,8 +577,8 @@ place.
 A page the console's own reader opens stands in a sandbox of its own origin, which carries none of the
 reader's sign-in, so its sounds are handed to it on addresses a token opens.
 
-- **A reading token** is the document's number and the second the reading ends, signed with the service's
-  key, in URL-safe base64. It is written into the page's lines each time the content route serves a page
+- **A reading token** is the document's number, the second the reading ends and the second it was issued, signed
+  with the service's key, in URL-safe base64. It is written into the page's lines each time the content route serves a page
   that writes an `audio` element to the console, and nothing of it is kept: a token whose signature does not
   hold, or whose time has passed, opens nothing.
 - **A reading lasts twelve hours,** and opening the page again writes a new one.
