@@ -2,6 +2,8 @@
 //! the types of `wire`. The command and the MCP server reach the service through it, and so may any other
 //! Rust caller.
 
+use std::path::Path;
+
 use bmo_console_face::OWNER_KEY_HEADER;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use reqwest::header::HeaderValue;
@@ -19,6 +21,9 @@ use crate::wire::{
   OfficeEdited, OfficeEdits, PageQuery, Publication, Reference, ReferencePage, ScopeHolding, Share,
   ShareInput, SharePage, SharesQuery, StorageEntry, StorageInput, UnitSharePage, WireError,
 };
+
+/// The agency's key under the data root.
+const AGENCY_KEY_FILE: &str = "env/identity/agency.token";
 
 // Everything but the unreserved characters is written percent-encoded in a path segment.
 const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
@@ -164,6 +169,22 @@ impl ArtifactClient {
     self.old_token = Some(old).filter(|old| old != key);
     self.receiver = self.receiver.map(|receiver| receiver.keyed(key));
     self
+  }
+
+  /// The same client under the agency's key of `data_root` where it acts for an owner, as a run of the agency's does,
+  /// and the key stands; a client naming no owner, a person's own step, keeps its token. An empty or unreadable key
+  /// file is the error.
+  pub fn under_agency_key(self, data_root: &Path) -> Result<Self, String> {
+    if self.acting_for == ActingFor::Nobody {
+      return Ok(self);
+    }
+
+    match std::fs::read_to_string(data_root.join(AGENCY_KEY_FILE)) {
+      Ok(text) if text.trim().is_empty() => Err(format!("{AGENCY_KEY_FILE} is empty")),
+      Ok(text) => Ok(self.keyed(text.trim())),
+      Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(self),
+      Err(why) => Err(format!("{AGENCY_KEY_FILE} cannot be read: {why}")),
+    }
   }
 
   /// The turn this client's call runs in now.

@@ -52,6 +52,7 @@ impl Verb for HtmlRead {
   async fn run(&self, args: HtmlReadArgs, shell: &Shell) -> Result<Answer, VerbError> {
     let client = ArtifactClient::of_settings(&shell.settings, None)
       .for_environment_owner()
+      .and_then(|client| client.under_agency_key(&crate::designed::data_root()?))
       .map_err(|why| VerbError::Refused(format!("html-read: {why}")))?;
     // The page and the pictures folder are opened beneath the ground of the hand running it, before anything
     // is read or written (`docs/api.md`, 「The artifact verb」).

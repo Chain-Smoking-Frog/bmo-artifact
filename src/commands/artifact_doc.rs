@@ -72,6 +72,7 @@ impl Verb for ArtifactDoc {
   async fn run(&self, args: ArtifactDocArgs, shell: &Shell) -> Result<Answer, VerbError> {
     let client = ArtifactClient::of_settings(&shell.settings, None)
       .for_environment_owner()
+      .and_then(|client| client.under_agency_key(&crate::designed::data_root()?))
       .map_err(refused)?;
 
     artifact_doc(&client, &args).await.map(Answer::from)

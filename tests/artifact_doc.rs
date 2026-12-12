@@ -13,6 +13,7 @@ use axum::http::Method;
 use axum::routing::get;
 use serde_json::{Value, json};
 use support::ROOT;
+use support::accounts::Directory;
 use support::cli::{Ran, cli};
 use support::service::{CALLER, SHARE_ADDRESS, Service, TOKEN};
 
@@ -642,4 +643,39 @@ async fn a_relative_file_is_refused_naming_it_where_the_current_folder_cannot_be
   assert_eq!(done.status.code(), Some(1), "{err}");
   assert!(err.contains("note.md") && err.contains("current folder"), "{err}");
   assert_eq!(filed(&service).await, 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_run_acting_for_an_owner_files_under_the_agencys_key() {
+  let directory = std::sync::Arc::new(Directory::default());
+
+  directory.key("agency-key", "agency");
+  directory.relate("service:agency", "editor", "artifact/document:*");
+  directory.relate("service:agency", "viewer", "artifact/document:*");
+  directory.relate("service:agency", "act_for", &format!("artifact/user:{CALLER}"));
+
+  let service = Service::with_key(&directory, "artifact-key").await;
+  let address = service.listening().await;
+  let root = tempfile::tempdir().expect("a data root");
+
+  std::fs::create_dir_all(root.path().join("env/identity")).expect("the folder");
+  std::fs::write(root.path().join("env/identity/agency.token"), "agency-key\n").expect("the key");
+
+  let env = [
+    ("BMO_ARTIFACT_SERVER__LISTEN", address.trim_start_matches("http://").to_owned()),
+    ("BMO_ARTIFACT_SERVER__TOKEN", "no-such-token".to_owned()),
+    ("BMO_OWNER_ACCOUNT", CALLER.to_owned()),
+    ("BMO_DATA_DIR", root.path().to_str().expect("a path").to_owned()),
+    ("RECEIVER_ADDRESS", standing(json!({ "account": CALLER, "administrator": true })).await),
+    ("RECEIVER_TOKEN", "receiver-token".to_owned()),
+    ("USER", "tester".to_owned()),
+  ];
+  let body = file(&root, "body.md", "Filed under the key.");
+  let ran = tokio::task::spawn_blocking(move || {
+    cli(&env, &["artifact", "doc", "--title", "Keyed", "--body", &body], None)
+  })
+  .await
+  .expect("the command ran");
+
+  assert!(ran.ok, "{} {}", ran.out, ran.err);
 }

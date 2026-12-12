@@ -105,7 +105,7 @@ pub fn declared() -> Result<Vec<DesignedRelation>, String> {
 }
 
 /// The data root the key stands under: the folder `BMO_DATA_DIR` names, else the one under the home folder.
-fn data_root() -> Result<PathBuf, String> {
+pub(crate) fn data_root() -> Result<PathBuf, String> {
   if let Some(root) = std::env::var_os(DATA_DIR).filter(|root| !root.is_empty()) {
     return Ok(PathBuf::from(root));
   }
