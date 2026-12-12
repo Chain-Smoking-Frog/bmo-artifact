@@ -14,8 +14,9 @@ use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
+use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{any, get, post, put};
 use base64::Engine;
@@ -661,6 +662,7 @@ async fn a_links_storage_value_is_judged_and_written_in_the_callers_name() {
 const NODE: &str = "node-a";
 /// The token the node service's own reads are asked with on the stand-in.
 const NODE_TOKEN: &str = "node-service";
+const NODE_KEY: &str = "artifact-key";
 
 fn synced_value() -> Value {
   json!({ "place": "sync", "node": NODE, "folder": "/OneDrive/Docs/{login}/{document}" })
@@ -677,6 +679,18 @@ struct Machine {
   uploads: Mutex<Vec<(String, u64, String)>>,
   /// Where set, the node answers a folder opening as ended otherwise.
   refuses: Mutex<bool>,
+  /// The path of each call made under the service's key, which the stand-in takes none of.
+  keyed: Mutex<Vec<String>>,
+}
+
+async fn refusing_keys(State(machine): State<Arc<Machine>>, request: Request, next: Next) -> Response {
+  if admitted_node(request.headers(), NODE_KEY) {
+    machine.keyed.lock().expect("the keyed calls").push(request.uri().path().to_owned());
+
+    return refused(StatusCode::FORBIDDEN, "forbidden");
+  }
+
+  next.run(request).await
 }
 
 fn admitted_node(headers: &HeaderMap, token: &str) -> bool {
@@ -843,6 +857,7 @@ async fn node_listening(machine: &Arc<Machine>) -> String {
     .route("/nodes/{nodeName}/runs", post(node_run))
     .route("/nodes/{nodeName}/file", post(node_upload).get(node_download))
     .layer(DefaultBodyLimit::disable())
+    .layer(from_fn_with_state(Arc::clone(machine), refusing_keys))
     .with_state(Arc::clone(machine));
 
   tokio::spawn(async move { axum::serve(listener, router).await });
@@ -851,6 +866,10 @@ async fn node_listening(machine: &Arc<Machine>) -> String {
 
 // The service over the stand-ins, its chain naming the synced folder for the owner.
 async fn over_a_node() -> (Service, Arc<Chain>, Arc<Machine>) {
+  over_a_node_under(None).await
+}
+
+async fn over_a_node_under(key: Option<&str>) -> (Service, Arc<Chain>, Arc<Machine>) {
   let chain = Arc::new(Chain::default());
 
   *chain.value.lock().expect("the value") = Some(synced_value());
@@ -858,17 +877,52 @@ async fn over_a_node() -> (Service, Arc<Chain>, Arc<Machine>) {
   let accounts = chain_listening(&chain).await;
   let machine = Arc::new(Machine::default());
   let node = node_listening(&machine).await;
-  let service = Service::with_settings(
-    &accounts,
-    &[
-      ("BMO_ARTIFACT_NODE__ADDRESS", node.clone()),
-      ("BMO_ARTIFACT_NODE__TOKEN", NODE_TOKEN.to_owned()),
-      ("BMO_ARTIFACT_NODE__CALLER_TOKEN", CALLER.to_owned()),
-    ],
-  )
-  .await;
+  let settings = [
+    ("BMO_ARTIFACT_NODE__ADDRESS", node.clone()),
+    ("BMO_ARTIFACT_NODE__TOKEN", NODE_TOKEN.to_owned()),
+    ("BMO_ARTIFACT_NODE__CALLER_TOKEN", CALLER.to_owned()),
+  ];
+  let service = match key {
+    Some(key) => Service::with_settings_under(&accounts, &settings, key).await,
+    None => Service::with_settings(&accounts, &settings).await,
+  };
 
   (service, chain, machine)
+}
+
+#[tokio::test]
+async fn a_synced_place_asks_the_node_under_the_service_s_key_and_under_the_old_tokens_where_refused() {
+  if support::is_skipped(
+    "a_synced_place_asks_the_node_under_the_service_s_key_and_under_the_old_tokens_where_refused",
+  ) {
+    return;
+  }
+
+  let (service, _chain, machine) = over_a_node_under(Some(NODE_KEY)).await;
+  let made = service
+    .call_with(
+      Method::POST,
+      "/documents",
+      Some(json!({ "kind": "record", "title": "Keyed", "body": "Words kept on the node.", "actorName": "tester", "labels": {} })),
+      &as_owner(),
+    )
+    .await;
+
+  assert_eq!(made.status, StatusCode::CREATED, "{}", made.json());
+  assert_eq!(
+    machine.uploads.lock().expect("the uploads").len(),
+    1,
+    "the file went under the old token"
+  );
+
+  let keyed = machine.keyed.lock().expect("the keyed calls");
+
+  for path in ["target", "runs", "file"] {
+    assert!(
+      keyed.iter().any(|call| call.ends_with(path)),
+      "{path} was asked under the key: {keyed:?}"
+    );
+  }
 }
 
 #[test]

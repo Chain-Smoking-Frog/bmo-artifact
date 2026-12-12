@@ -117,11 +117,23 @@ impl PlaceKind for Sync {
       folder: said("folder"),
       owner: owner.map(str::to_owned),
       accounts: grounds.accounts.clone(),
-      client: NodeClient::new(&grounds.settings.node.address, grounds.settings.node.caller_token.clone())
-        .ok(),
-      service: NodeClient::new(&grounds.settings.node.address, grounds.settings.node.token.clone()).ok(),
+      client: asking(grounds, &grounds.settings.node.caller_token),
+      service: asking(grounds, &grounds.settings.node.token),
       node_settings: grounds.settings.node.clone(),
     }))
+  }
+}
+
+// The node service asked under this service's key, and once more under `token` where it refuses the key; under
+// `token` alone where the service holds no key.
+fn asking(grounds: &Grounds, token: &str) -> Option<NodeClient> {
+  let address = &grounds.settings.node.address;
+
+  match &grounds.key {
+    Some(key) => NodeClient::new(address, key.clone())
+      .ok()
+      .map(|node| node.with_fallback(Some(token.to_owned()))),
+    None => NodeClient::new(address, token).ok(),
   }
 }
 
@@ -132,9 +144,9 @@ pub struct Synced {
   /// The account the commands and transfers are made for; the node must be their own.
   owner: Option<String>,
   accounts: Accounts,
-  /// The node service asked with this service's own caller token, for runs and transfers.
+  /// The node service asked for runs and transfers, its caller token the old one.
   client: Option<NodeClient>,
-  /// The same service asked with its own token, for the one read of whose host the node is.
+  /// The same service asked for the one read of whose host the node is, its own token the old one.
   service: Option<NodeClient>,
   node_settings: crate::settings::Node,
 }

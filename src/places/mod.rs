@@ -87,6 +87,8 @@ pub trait Place: Send + Sync {
 pub struct Grounds {
   pub settings: Arc<Settings>,
   pub accounts: Accounts,
+  /// The key this service calls under, where it holds one.
+  pub key: Option<String>,
   /// Services outside the machine: Microsoft Graph and the upload sessions it hands back, which the
   /// address alone carries.
   pub http: reqwest::Client,
@@ -278,10 +280,11 @@ pub struct Places {
 }
 
 impl Places {
-  pub fn new(settings: &Settings, accounts: &Accounts) -> Self {
+  pub fn new(settings: &Settings, accounts: &Accounts, key: Option<&str>) -> Self {
     let grounds = Grounds {
       settings: Arc::new(settings.clone()),
       accounts: accounts.clone(),
+      key: key.map(str::to_owned),
       http: reqwest::Client::new(),
       // The road the base's transport gives the page token service: its socket where one answers
       // beside the configured road's port on this machine, the address everywhere else.
