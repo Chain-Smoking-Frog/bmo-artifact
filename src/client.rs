@@ -4,6 +4,7 @@
 
 use bmo_console_face::OWNER_KEY_HEADER;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use reqwest::header::HeaderValue;
 use reqwest::{Method, RequestBuilder, Response, header};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -25,6 +26,30 @@ const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'
 
 fn segment(value: &str) -> String {
   utf8_percent_encode(value, SEGMENT).to_string()
+}
+
+/// `request` sent, and once more under `old` in place of its bearer where it is refused 401 or 403; the second
+/// answer stands.
+pub(crate) async fn sent_under(
+  request: RequestBuilder,
+  old: Option<&str>,
+) -> Result<Response, reqwest::Error> {
+  let Some(old) = old else {
+    return request.send().await;
+  };
+  let (http, built) = request.build_split();
+  let built = built?;
+  let again = built.try_clone().zip(HeaderValue::try_from(format!("Bearer {old}")).ok());
+  let answer = http.execute(built).await?;
+
+  match again {
+    Some((mut again, mut bearer)) if matches!(answer.status().as_u16(), 401 | 403) => {
+      bearer.set_sensitive(true);
+      again.headers_mut().insert(header::AUTHORIZATION, bearer);
+      http.execute(again).await
+    }
+    _ => Ok(answer),
+  }
 }
 
 /// Why a call reached no answer of the route's shape.
@@ -92,6 +117,8 @@ pub enum ActingFor {
 pub struct ArtifactClient {
   address: String,
   token: String,
+  /// The token a call is sent under once more where the one above is refused; none where there is one alone.
+  old_token: Option<String>,
   acting_for: ActingFor,
   /// Where the receiver that answers a call's ground is reached; none where the deployment names it nowhere,
   /// which is what keeps a call that opens a file from reaching the whole machine.
@@ -110,6 +137,7 @@ impl ArtifactClient {
     Self {
       address: address.trim_end_matches('/').to_owned(),
       token: token.to_owned(),
+      old_token: None,
       acting_for: ActingFor::Nobody,
       receiver: None,
       turn: Some(Turn::default()),
@@ -127,6 +155,16 @@ impl ArtifactClient {
 
     client.turn = None;
     client
+  }
+
+  /// The same client presenting `key` to the service and to the receiver, each call asked once more under the
+  /// token it held where the key is refused.
+  pub fn keyed(mut self, key: &str) -> Self {
+    let old = std::mem::replace(&mut self.token, key.to_owned());
+
+    self.old_token = Some(old).filter(|old| old != key);
+    self.receiver = self.receiver.map(|receiver| receiver.keyed(key));
+    self
   }
 
   /// The turn this client's call runs in now.
@@ -205,8 +243,10 @@ impl ArtifactClient {
     }
   }
 
-  async fn sent(request: RequestBuilder) -> Result<Response, ClientFailure> {
-    let response = request.send().await.map_err(|why| ClientFailure::Unreached(why.to_string()))?;
+  async fn sent(&self, request: RequestBuilder) -> Result<Response, ClientFailure> {
+    let response = sent_under(request, self.old_token.as_deref())
+      .await
+      .map_err(|why| ClientFailure::Unreached(why.to_string()))?;
 
     if response.status().is_success() {
       return Ok(response);
@@ -222,16 +262,17 @@ impl ArtifactClient {
     })
   }
 
-  async fn json<Answer: DeserializeOwned>(request: RequestBuilder) -> Result<Answer, ClientFailure> {
-    Self::sent(request)
+  async fn json<Answer: DeserializeOwned>(&self, request: RequestBuilder) -> Result<Answer, ClientFailure> {
+    self
+      .sent(request)
       .await?
       .json()
       .await
       .map_err(|why| ClientFailure::Unread(why.to_string()))
   }
 
-  async fn bytes(request: RequestBuilder) -> Result<Content, ClientFailure> {
-    let response = Self::sent(request).await?;
+  async fn bytes(&self, request: RequestBuilder) -> Result<Content, ClientFailure> {
+    let response = self.sent(request).await?;
     let status = response.status().as_u16();
     let media_type = response
       .headers()
@@ -254,39 +295,39 @@ impl ArtifactClient {
 
   /// `GET /health`.
   pub async fn health(&self) -> Result<Health, ClientFailure> {
-    Self::json(self.request(Method::GET, "/health")).await
+    self.json(self.request(Method::GET, "/health")).await
   }
 
   /// `GET /ground`, the standing of the account this client acts for: whether it holds `admin` on `platform:root`,
   /// the one standing a call that names a file keeps the machine whole with where no receiver names a ground
   /// (`docs/api.md`, "The ground").
   pub async fn ground(&self) -> Result<GroundStanding, ClientFailure> {
-    Self::json(self.request(Method::GET, "/ground")).await
+    self.json(self.request(Method::GET, "/ground")).await
   }
 
   /// `GET /events`, as a page.
   pub async fn events(&self, query: &EventsQuery) -> Result<EventPage, ClientFailure> {
-    Self::json(self.get("/events", query).header(header::ACCEPT, "application/json")).await
+    self.json(self.get("/events", query).header(header::ACCEPT, "application/json")).await
   }
 
   /// `GET /documents`.
   pub async fn documents(&self, query: &DocumentsQuery) -> Result<DocumentPage, ClientFailure> {
-    Self::json(self.get("/documents", query)).await
+    self.json(self.get("/documents", query)).await
   }
 
   /// `POST /documents`.
   pub async fn file(&self, input: &DocumentInput) -> Result<Document, ClientFailure> {
-    Self::json(self.request(Method::POST, "/documents").json(input)).await
+    self.json(self.request(Method::POST, "/documents").json(input)).await
   }
 
   /// `POST /publications`.
   pub async fn publish(&self, input: &DocumentInput) -> Result<Publication, ClientFailure> {
-    Self::json(self.request(Method::POST, "/publications").json(input)).await
+    self.json(self.request(Method::POST, "/publications").json(input)).await
   }
 
   /// `GET /documents/{documentId}`.
   pub async fn document(&self, document_id: i64) -> Result<Document, ClientFailure> {
-    Self::json(self.request(Method::GET, &format!("/documents/{document_id}"))).await
+    self.json(self.request(Method::GET, &format!("/documents/{document_id}"))).await
   }
 
   /// `PATCH /documents/{documentId}`.
@@ -295,29 +336,36 @@ impl ArtifactClient {
     document_id: i64,
     change: &DocumentChange,
   ) -> Result<Document, ClientFailure> {
-    Self::json(self.request(Method::PATCH, &format!("/documents/{document_id}")).json(change)).await
+    self
+      .json(self.request(Method::PATCH, &format!("/documents/{document_id}")).json(change))
+      .await
   }
 
   /// `POST /documents/{documentId}/edits`.
   pub async fn edit(&self, document_id: i64, edits: &DocumentEdits) -> Result<Document, ClientFailure> {
-    Self::json(self.request(Method::POST, &format!("/documents/{document_id}/edits")).json(edits)).await
+    self
+      .json(self.request(Method::POST, &format!("/documents/{document_id}/edits")).json(edits))
+      .await
   }
 
   /// `DELETE /documents/{documentId}`.
   pub async fn release_document(&self, document_id: i64) -> Result<(), ClientFailure> {
-    Self::sent(self.request(Method::DELETE, &format!("/documents/{document_id}")))
+    self
+      .sent(self.request(Method::DELETE, &format!("/documents/{document_id}")))
       .await
       .map(drop)
   }
 
   /// `GET /documents/{documentId}/content`.
   pub async fn content(&self, document_id: i64, query: &ContentQuery) -> Result<Content, ClientFailure> {
-    Self::bytes(self.get(&format!("/documents/{document_id}/content"), query)).await
+    self.bytes(self.get(&format!("/documents/{document_id}/content"), query)).await
   }
 
   /// `GET /documents/{documentId}/picture`.
   pub async fn picture(&self, document_id: i64) -> Result<Content, ClientFailure> {
-    Self::bytes(self.request(Method::GET, &format!("/documents/{document_id}/picture"))).await
+    self
+      .bytes(self.request(Method::GET, &format!("/documents/{document_id}/picture")))
+      .await
   }
 
   /// `GET /documents/{documentId}/attachments`.
@@ -326,7 +374,7 @@ impl ArtifactClient {
     document_id: i64,
     query: &PageQuery,
   ) -> Result<AttachmentPage, ClientFailure> {
-    Self::json(self.get(&format!("/documents/{document_id}/attachments"), query)).await
+    self.json(self.get(&format!("/documents/{document_id}/attachments"), query)).await
   }
 
   /// `POST /documents/{documentId}/attachments`.
@@ -335,7 +383,8 @@ impl ArtifactClient {
     document_id: i64,
     input: &AttachmentInput,
   ) -> Result<Attachment, ClientFailure> {
-    Self::json(self.request(Method::POST, &format!("/documents/{document_id}/attachments")).json(input))
+    self
+      .json(self.request(Method::POST, &format!("/documents/{document_id}/attachments")).json(input))
       .await
   }
 
@@ -347,15 +396,16 @@ impl ArtifactClient {
     attachment_id: i64,
     edits: &OfficeEdits,
   ) -> Result<OfficeEdited, ClientFailure> {
-    Self::json(
-      self
-        .request(
-          Method::POST,
-          &format!("/documents/{document_id}/attachments/{attachment_id}/office/edits"),
-        )
-        .json(edits),
-    )
-    .await
+    self
+      .json(
+        self
+          .request(
+            Method::POST,
+            &format!("/documents/{document_id}/attachments/{attachment_id}/office/edits"),
+          )
+          .json(edits),
+      )
+      .await
   }
 
   /// `PUT /documents/{documentId}/attachments/{attachmentId}`: a kept file replaced under its number and name.
@@ -365,21 +415,21 @@ impl ArtifactClient {
     attachment_id: i64,
     input: &AttachmentReplacement,
   ) -> Result<Attachment, ClientFailure> {
-    Self::json(
-      self
-        .request(Method::PUT, &format!("/documents/{document_id}/attachments/{attachment_id}"))
-        .json(input),
-    )
-    .await
+    self
+      .json(
+        self
+          .request(Method::PUT, &format!("/documents/{document_id}/attachments/{attachment_id}"))
+          .json(input),
+      )
+      .await
   }
 
   /// `DELETE /documents/{documentId}/attachments/{attachmentId}`: a kept file removed.
   pub async fn remove_attachment(&self, document_id: i64, attachment_id: i64) -> Result<(), ClientFailure> {
-    Self::sent(
-      self.request(Method::DELETE, &format!("/documents/{document_id}/attachments/{attachment_id}")),
-    )
-    .await
-    .map(drop)
+    self
+      .sent(self.request(Method::DELETE, &format!("/documents/{document_id}/attachments/{attachment_id}")))
+      .await
+      .map(drop)
   }
 
   /// `GET /documents/{documentId}/attachments/{attachmentId}`, a range of it where `range` names one.
@@ -396,7 +446,7 @@ impl ArtifactClient {
       None => request,
     };
 
-    Self::bytes(request).await
+    self.bytes(request).await
   }
 
   /// `GET /documents/{documentId}/references`.
@@ -405,12 +455,13 @@ impl ArtifactClient {
     document_id: i64,
     query: &PageQuery,
   ) -> Result<ReferencePage, ClientFailure> {
-    Self::json(self.get(&format!("/documents/{document_id}/references"), query)).await
+    self.json(self.get(&format!("/documents/{document_id}/references"), query)).await
   }
 
   /// `GET /documents/{documentId}/references/{referenceId}`.
   pub async fn reference(&self, document_id: i64, reference_id: i64) -> Result<Reference, ClientFailure> {
-    Self::json(self.request(Method::GET, &format!("/documents/{document_id}/references/{reference_id}")))
+    self
+      .json(self.request(Method::GET, &format!("/documents/{document_id}/references/{reference_id}")))
       .await
   }
 
@@ -420,10 +471,11 @@ impl ArtifactClient {
     document_id: i64,
     reference_id: i64,
   ) -> Result<Content, ClientFailure> {
-    Self::bytes(
-      self.request(Method::GET, &format!("/documents/{document_id}/references/{reference_id}/image")),
-    )
-    .await
+    self
+      .bytes(
+        self.request(Method::GET, &format!("/documents/{document_id}/references/{reference_id}/image")),
+      )
+      .await
   }
 
   /// `GET /documents/{documentId}/members`.
@@ -432,7 +484,7 @@ impl ArtifactClient {
     document_id: i64,
     query: &PageQuery,
   ) -> Result<MemberSharePage, ClientFailure> {
-    Self::json(self.get(&format!("/documents/{document_id}/members"), query)).await
+    self.json(self.get(&format!("/documents/{document_id}/members"), query)).await
   }
 
   /// `POST /documents/{documentId}/members`.
@@ -441,7 +493,9 @@ impl ArtifactClient {
     document_id: i64,
     input: &MemberShareInput,
   ) -> Result<MemberSharePage, ClientFailure> {
-    Self::json(self.request(Method::POST, &format!("/documents/{document_id}/members")).json(input)).await
+    self
+      .json(self.request(Method::POST, &format!("/documents/{document_id}/members")).json(input))
+      .await
   }
 
   /// `PATCH /documents/{documentId}/members/{user}`.
@@ -451,24 +505,26 @@ impl ArtifactClient {
     user: &str,
     change: &MemberShareChange,
   ) -> Result<MemberShare, ClientFailure> {
-    Self::json(
-      self
-        .request(Method::PATCH, &format!("/documents/{document_id}/members/{}", segment(user)))
-        .json(change),
-    )
-    .await
+    self
+      .json(
+        self
+          .request(Method::PATCH, &format!("/documents/{document_id}/members/{}", segment(user)))
+          .json(change),
+      )
+      .await
   }
 
   /// `DELETE /documents/{documentId}/members/{user}`.
   pub async fn remove_member(&self, document_id: i64, user: &str) -> Result<(), ClientFailure> {
-    Self::sent(self.request(Method::DELETE, &format!("/documents/{document_id}/members/{}", segment(user))))
+    self
+      .sent(self.request(Method::DELETE, &format!("/documents/{document_id}/members/{}", segment(user))))
       .await
       .map(drop)
   }
 
   /// `GET /documents/{documentId}/units`.
   pub async fn units(&self, document_id: i64, query: &PageQuery) -> Result<UnitSharePage, ClientFailure> {
-    Self::json(self.get(&format!("/documents/{document_id}/units"), query)).await
+    self.json(self.get(&format!("/documents/{document_id}/units"), query)).await
   }
 
   /// `POST /documents/{documentId}/units`.
@@ -477,78 +533,83 @@ impl ArtifactClient {
     document_id: i64,
     input: &UnitShareInput,
   ) -> Result<UnitSharePage, ClientFailure> {
-    Self::json(self.request(Method::POST, &format!("/documents/{document_id}/units")).json(input)).await
+    self
+      .json(self.request(Method::POST, &format!("/documents/{document_id}/units")).json(input))
+      .await
   }
 
   /// `DELETE /documents/{documentId}/units/{unit}`.
   pub async fn remove_unit(&self, document_id: i64, unit: i64) -> Result<(), ClientFailure> {
-    Self::sent(self.request(Method::DELETE, &format!("/documents/{document_id}/units/{unit}")))
+    self
+      .sent(self.request(Method::DELETE, &format!("/documents/{document_id}/units/{unit}")))
       .await
       .map(drop)
   }
 
   /// `POST /documents/{documentId}/reads`.
   pub async fn keep_read(&self, document_id: i64) -> Result<(), ClientFailure> {
-    Self::sent(self.request(Method::POST, &format!("/documents/{document_id}/reads")))
+    self
+      .sent(self.request(Method::POST, &format!("/documents/{document_id}/reads")))
       .await
       .map(drop)
   }
 
   /// `GET /document-reads`.
   pub async fn most_read(&self, query: &DocumentReadsQuery) -> Result<DocumentReadsPage, ClientFailure> {
-    Self::json(self.get("/document-reads", query)).await
+    self.json(self.get("/document-reads", query)).await
   }
 
   /// `GET /document-reads/recent`.
   pub async fn recent_reads(&self, query: &DocumentReadsQuery) -> Result<RecentReadsPage, ClientFailure> {
-    Self::json(self.get("/document-reads/recent", query)).await
+    self.json(self.get("/document-reads/recent", query)).await
   }
 
   /// `GET /document-kinds`.
   pub async fn document_kinds(&self, query: &PageQuery) -> Result<DocumentKindPage, ClientFailure> {
-    Self::json(self.get("/document-kinds", query)).await
+    self.json(self.get("/document-kinds", query)).await
   }
 
   /// `GET /label-values`.
   pub async fn label_values(&self, query: &LabelValuesQuery) -> Result<LabelValuePage, ClientFailure> {
-    Self::json(self.get("/label-values", query)).await
+    self.json(self.get("/label-values", query)).await
   }
 
   /// `GET /shares`.
   pub async fn shares(&self, query: &SharesQuery) -> Result<SharePage, ClientFailure> {
-    Self::json(self.get("/shares", query)).await
+    self.json(self.get("/shares", query)).await
   }
 
   /// `POST /shares`.
   pub async fn share(&self, input: &ShareInput) -> Result<Share, ClientFailure> {
-    Self::json(self.request(Method::POST, "/shares").json(input)).await
+    self.json(self.request(Method::POST, "/shares").json(input)).await
   }
 
   /// `GET /shares/{token}`.
   pub async fn share_link(&self, token: &str) -> Result<Share, ClientFailure> {
-    Self::json(self.request(Method::GET, &format!("/shares/{}", segment(token)))).await
+    self.json(self.request(Method::GET, &format!("/shares/{}", segment(token)))).await
   }
 
   /// `DELETE /shares/{token}`.
   pub async fn unshare(&self, token: &str) -> Result<(), ClientFailure> {
-    Self::sent(self.request(Method::DELETE, &format!("/shares/{}", segment(token))))
+    self
+      .sent(self.request(Method::DELETE, &format!("/shares/{}", segment(token))))
       .await
       .map(drop)
   }
 
   /// `POST /imports`.
   pub async fn import(&self, input: &ImportInput) -> Result<Import, ClientFailure> {
-    Self::json(self.request(Method::POST, "/imports").json(input)).await
+    self.json(self.request(Method::POST, "/imports").json(input)).await
   }
 
   /// `GET /imports/{importId}`.
   pub async fn import_of(&self, import_id: i64) -> Result<Import, ClientFailure> {
-    Self::json(self.request(Method::GET, &format!("/imports/{import_id}"))).await
+    self.json(self.request(Method::GET, &format!("/imports/{import_id}"))).await
   }
 
   /// `GET /scopes/{scope}`.
   pub async fn scope(&self, scope: &str) -> Result<ScopeHolding, ClientFailure> {
-    Self::json(self.request(Method::GET, &format!("/scopes/{}", segment(scope)))).await
+    self.json(self.request(Method::GET, &format!("/scopes/{}", segment(scope)))).await
   }
 
   /// `DELETE /scopes/{scope}`.
@@ -557,12 +618,14 @@ impl ArtifactClient {
     scope: &str,
     query: &DryRunQuery,
   ) -> Result<ScopeHolding, ClientFailure> {
-    Self::json(self.request(Method::DELETE, &format!("/scopes/{}", segment(scope))).query(query)).await
+    self
+      .json(self.request(Method::DELETE, &format!("/scopes/{}", segment(scope))).query(query))
+      .await
   }
 
   /// `GET /storage-places`.
   pub async fn storage_places(&self) -> Result<StoragePlaces, ClientFailure> {
-    Self::json(self.request(Method::GET, "/storage-places")).await
+    self.json(self.request(Method::GET, "/storage-places")).await
   }
 
   /// `PUT /storage/{link}`, in the name of the account the client acts for.
@@ -571,6 +634,8 @@ impl ArtifactClient {
     link: &str,
     input: &StorageInput,
   ) -> Result<StorageEntry, ClientFailure> {
-    Self::json(self.request(Method::PUT, &format!("/storage/{}", segment(link))).json(input)).await
+    self
+      .json(self.request(Method::PUT, &format!("/storage/{}", segment(link))).json(input))
+      .await
   }
 }

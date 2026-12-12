@@ -166,8 +166,10 @@ why = "The testbed's health check reads GET /health."
 # no relation: the player script, the office formats and the document kinds and storage places are static catalogues
 #   with no document behind them; whoever passes the screens or the document classes above reads them.
 # no relation: the office engine calls back under the access token of the file it opens, judged as a link.
-# no relation: the `bmo-artifact` command and the tool host's `artifact-tool` read the service's own settings file, an
-#   operating-system file mode, and call the routes as the unit that runs them.
+# no relation: the `bmo-artifact` command reads the service's own settings file, an operating-system file mode, and
+#   calls the routes as the unit that runs it.
+# no relation: the tool host's `artifact-tool` calls under the agency's key, judged by the lines for `service:agency`,
+#   and once more under the settings' token where the key is refused.
 # no relation: the whole-machine file ground (`BMO_TASK_LOCKED`, the receiver's answer, `GET /ground`) is a file
 #   permission of the machine, decided by the receiver, between no two principals of the platform.
 # no relation: outgoing calls to Microsoft Graph, to a page-token service and to the page reader are calls to
