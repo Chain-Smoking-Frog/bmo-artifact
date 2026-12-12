@@ -203,6 +203,7 @@ fn boundary(address: &str) -> Boundary {
   Boundary {
     address: address.to_owned(),
     token: "a-token".to_owned(),
+    old_token: None,
   }
 }
 

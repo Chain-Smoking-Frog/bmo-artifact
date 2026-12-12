@@ -26,6 +26,8 @@ pub const CAPABILITY: &str = "documents.file";
 pub const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
 /// The deployment's local settings, under the data root.
 pub const LOCAL_SETTINGS: &str = "env/artifact.toml";
+/// The agency's key under the data root, which a call from its tool host presents.
+pub const IDENTITY_FILE: &str = "env/identity/agency.token";
 
 /// What a hosted call is refused with where its record names no account and no unit.
 const NO_OWNER: &str = "the session acts for no account and no unit, so the hosted artifact tools refuse it: they \
@@ -172,11 +174,28 @@ async fn called(handed: Handed, settings_dir: &Path, data_root: Option<&Path>) -
        ${DATA_ROOT_VARIABLE}/{LOCAL_SETTINGS}"
     ));
   };
-  let client = ArtifactClient::of_settings(&settings, None).acting(owner);
+  let mut client = ArtifactClient::of_settings(&settings, None).acting(owner);
+
+  match agency_key(&data_root.join(IDENTITY_FILE)) {
+    Ok(Some(key)) => client = client.keyed(&key),
+    Ok(None) => {}
+    Err(why) => return refused(format!("ERROR: {why}")),
+  }
 
   match tool.call(client, arguments).await {
     Ok(answer) => CallToolResult::structured(answer),
     Err(failure) => failed(&failure),
+  }
+}
+
+/// The key at `path`; none where the file does not stand, and a failure naming the file where it is empty or
+/// cannot be read.
+fn agency_key(path: &Path) -> Result<Option<String>, String> {
+  match std::fs::read_to_string(path) {
+    Ok(text) if text.trim().is_empty() => Err(format!("{IDENTITY_FILE} is empty")),
+    Ok(text) => Ok(Some(text.trim().to_owned())),
+    Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
+    Err(why) => Err(format!("{IDENTITY_FILE} cannot be read: {why}")),
   }
 }
 

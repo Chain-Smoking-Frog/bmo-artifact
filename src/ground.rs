@@ -21,7 +21,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::client::{ActingFor, ArtifactClient};
+use crate::client::{ActingFor, ArtifactClient, sent_under};
 use crate::settings::Settings;
 
 /// The job runner's marker: a run carrying it is the deployment's own hand and keeps the machine whole.
@@ -58,6 +58,18 @@ pub const UNKNOWN: &str = "ground-unknown";
 pub struct Boundary {
   pub address: String,
   pub token: String,
+  /// The token asked once more under where `token` is refused; none where there is one alone.
+  pub old_token: Option<String>,
+}
+
+impl Boundary {
+  /// The same receiver asked under `key`, and once more under the token it held where the key is refused.
+  pub fn keyed(mut self, key: &str) -> Self {
+    let old = std::mem::replace(&mut self.token, key.to_owned());
+
+    self.old_token = Some(old).filter(|old| old != key);
+    self
+  }
 }
 
 /// The turn a call runs in: the supervisor it runs as, where it runs in one, and whether the job runner holds
@@ -297,11 +309,16 @@ pub fn boundary(settings: &Settings) -> Result<Boundary, String> {
     return Ok(Boundary {
       address: settings.receiver.address.trim().to_owned(),
       token: read_token(&settings.receiver.token_file)?,
+      old_token: None,
     });
   }
 
   if let (Some(address), Some(token)) = (variable(RECEIVER_ADDRESS), variable(RECEIVER_TOKEN)) {
-    return Ok(Boundary { address, token });
+    return Ok(Boundary {
+      address,
+      token,
+      old_token: None,
+    });
   }
 
   if let (Some(address), Some(file)) = (variable(RECEIVER_URL_VARIABLE), variable(RECEIVER_TOKEN_VARIABLE))
@@ -309,6 +326,7 @@ pub fn boundary(settings: &Settings) -> Result<Boundary, String> {
     return Ok(Boundary {
       address,
       token: read_token(&file)?,
+      old_token: None,
     });
   }
 
@@ -319,6 +337,7 @@ pub fn boundary(settings: &Settings) -> Result<Boundary, String> {
       return Ok(Boundary {
         address: address.trim().to_owned(),
         token: token.trim().to_owned(),
+        old_token: None,
       });
     }
   }
@@ -348,10 +367,7 @@ async fn acting_account(boundary: &Boundary, supervisor: Option<&str>) -> Result
   };
   let client = bmo_app_transport::client(&boundary.address)
     .map_err(|why| refused(&format!("the road to the receiver does not build: {why}")))?;
-  let answer = client
-    .get(asked)
-    .bearer_auth(&boundary.token)
-    .send()
+  let answer = sent_under(client.get(asked).bearer_auth(&boundary.token), boundary.old_token.as_deref())
     .await
     .map_err(|why| refused(&format!("the receiver did not answer: {why}")))?;
   let status = answer.status();

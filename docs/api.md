@@ -1003,6 +1003,9 @@ is handed. Its folder is `tools/artifact/`; its executable is `artifact-tool`.
   call's environment over both (「Settings」). The data root is `BMO_DATA_DIR`, which the session's record hands
   every call. A call handed no data root, or whose settings do not read, is a failed tool result after `ERROR: `,
   naming the files and nothing of their values.
+- **Each call is made under the agency's key,** `env/identity/agency.token` of the data root, to the service and to
+  the receiver that answers a ground, and once more under the settings' token where the key is refused 401 or 403.
+  Where no key file stands the settings' token alone is presented; an empty or unreadable one fails the call.
 - **A failed call is a failed tool result** whose text is the route's status, `code` and `error`, or the sentence
   saying why nothing answered, as the MCP server's refusals are.
 - **The deployment places and registers it** before it flips the release: the executable, the release's

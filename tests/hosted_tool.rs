@@ -13,6 +13,7 @@ use std::process::{Command, Stdio};
 use bmo_artifact::mcp::hosted::{CAPABILITY, DATA_ROOT_VARIABLE, LOCAL_SETTINGS, NAMESPACE, entries};
 use serde_json::{Value, json};
 use support::ROOT;
+use support::accounts::Directory;
 use support::service::{Service, TOKEN};
 use toml::Table;
 
@@ -114,11 +115,16 @@ fn the_publish_manual_says_the_tool_host_reads_no_file_of_the_callers_machine() 
 
 /// A data root whose local settings name the service at `listen` and its token.
 fn data_root(listen: &str) -> tempfile::TempDir {
+  data_root_with(listen, TOKEN)
+}
+
+/// A data root whose local settings name the service at `listen` and `token`.
+fn data_root_with(listen: &str, token: &str) -> tempfile::TempDir {
   let root = tempfile::tempdir().expect("a data root");
   let settings = root.path().join(LOCAL_SETTINGS);
 
   std::fs::create_dir_all(settings.parent().expect("env/")).expect("env/ is made");
-  std::fs::write(&settings, format!("[server]\nlisten = \"{listen}\"\ntoken = \"{TOKEN}\"\n"))
+  std::fs::write(&settings, format!("[server]\nlisten = \"{listen}\"\ntoken = \"{token}\"\n"))
     .expect("the local settings are written");
   root
 }
@@ -317,4 +323,45 @@ async fn a_record_naming_no_account_acts_for_the_unit_its_labels_name() {
 
   assert_eq!(document["ownerUnit"], 77, "{published}");
   assert_eq!(found["structuredContent"]["items"][0]["id"], document["id"], "{found}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_is_made_under_the_agencys_key_and_under_the_settings_token_where_the_key_is_refused() {
+  let directory = std::sync::Arc::new(Directory::default());
+
+  directory.key("agency-key", "agency");
+  directory.relate("service:agency", "editor", "artifact/document:*");
+  directory.relate("service:agency", "viewer", "artifact/document:*");
+  directory.relate("service:agency", "act_for", "artifact/user:11");
+
+  let service = Service::with_key(&directory, "artifact-key").await;
+  let listen = service.listening().await.trim_start_matches("http://").to_owned();
+  let answers = tokio::task::spawn_blocking(move || {
+    let search = |token: &str, key: Option<&str>| {
+      let root = data_root_with(&listen, token);
+
+      if let Some(key) = key {
+        std::fs::create_dir_all(root.path().join("env/identity")).expect("the folder");
+        std::fs::write(root.path().join("env/identity/agency.token"), format!("{key}\n")).expect("the key");
+      }
+
+      called(Some(root.path()), "artifact_search", json!({ "q": "notes" }), record(Some("11")))
+    };
+
+    (
+      search("no-such-token", Some("agency-key")),
+      search("no-such-token", None),
+      search(TOKEN, Some("a-key-nobody-holds")),
+      search(TOKEN, Some("")),
+    )
+  })
+  .await
+  .expect("the calls are made");
+  let (keyed, keyless, refused, empty) = answers;
+
+  assert_eq!(keyed["isError"], false, "{keyed}");
+  assert_eq!(keyless["isError"], true, "{keyless}");
+  assert_eq!(refused["isError"], false, "{refused}");
+  assert_eq!(empty["isError"], true, "{empty}");
+  assert!(text(&empty).contains("agency.token"), "{empty}");
 }
