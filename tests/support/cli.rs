@@ -39,8 +39,10 @@ pub fn cli(env: &[(&str, String)], args: &[&str], stdin: Option<&str>) -> Ran {
     command.env_remove(name);
   }
 
+  // A data root holding nothing, so no key or env file of the machine the suite runs on is read.
   command
     .args(args)
+    .env("BMO_DATA_DIR", "/nonexistent-data-root")
     .envs(env.iter().map(|(name, value)| (*name, value)))
     .current_dir(ROOT)
     .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })

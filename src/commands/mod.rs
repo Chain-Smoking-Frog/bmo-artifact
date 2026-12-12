@@ -303,6 +303,7 @@ impl Verb for Mcp {
   async fn run(&self, args: McpArgs, shell: &Shell) -> Result<Answer, VerbError> {
     let client = ArtifactClient::of_settings(&shell.settings, args.address.as_deref())
       .for_environment_owner()
+      .and_then(|client| client.under_agency_key(&crate::designed::data_root()?))
       .map_err(VerbError::Refused)?;
 
     crate::mcp::serve(client).await.map_err(VerbError::Refused)?;
