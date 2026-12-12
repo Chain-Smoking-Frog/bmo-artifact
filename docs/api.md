@@ -1124,9 +1124,10 @@ else:
 - **Microsoft Graph** is reached at the settings' `sharepoint.graph`, under `/sites/{site}/drives/{drive}/root:/
   {path}`: `PUT …:/content` and `POST …:/createUploadSession` to write, `GET …:/content` with `Range` to read,
   `GET` of the item to ask after a file and `DELETE` of the item to let a folder go.
-- **The node service is reached at the settings' `node.address`,** its reads asked with `node.token` and its
-  runs and file transfers made as this service's own caller, `node.caller_token` (bmo-node's `docs/api.md`,
-  「Runs」 and 「File transfer」), for the document's owner and nothing else:
+- **The node service is reached at the settings' `node.address`,** every call under this service's key
+  and once more under the old token where the key is refused: `node.token` for the reads, `node.caller_token` for
+  the runs and file transfers (bmo-node's `docs/api.md`, 「Runs」 and 「File transfer」). The calls are for the
+  document's owner and nothing else:
   - `GET /nodes/{nodeName}/target`, the language the node's host takes a command in;
   - `POST /nodes/{nodeName}/runs`, one command in that language: opening the folders along a path, stating a
     file's size and the moment it was written, letting a folder go;

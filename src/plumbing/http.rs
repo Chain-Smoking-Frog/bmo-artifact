@@ -300,7 +300,7 @@ impl Standing {
     };
     let console =
       console::face(&settings.console, &accounts, &settings.server.token).map_err(|why| why.to_string());
-    let places = Places::new(&settings, &accounts);
+    let places = Places::new(&settings, &accounts, key);
 
     Ok(Self {
       settings,

@@ -246,6 +246,13 @@ impl Service {
     Self::with_extra(&built_bundle(), &[], Some(accounts), extra, None).await
   }
 
+  /// The service of `with_settings`, holding `key` as its own.
+  pub async fn with_settings_under(accounts: &str, extra: &[(&str, String)], key: &str) -> Self {
+    let extra = extra.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect();
+
+    Self::with_extra(&built_bundle(), &[], Some(accounts), extra, Some(key.to_owned())).await
+  }
+
   /// The service over a built bundle, asking the stand-in account service `directory` places, which knows it by
   /// `key` as the unit `artifact`.
   pub async fn with_key(directory: &Arc<Directory>, key: &str) -> Self {
