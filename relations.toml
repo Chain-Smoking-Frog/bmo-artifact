@@ -59,24 +59,6 @@ object = "artifact/user:*"
 why = "Names the account it acts for in Owner-Key: an approval files and shares the document it drafts for the person who drafted it."
 
 [[relation]]
-subject = "service:receiver"
-relation = "viewer"
-object = "artifact/document:*"
-why = "Reads documents: the receiver calls the document routes for the account it acts for."
-
-[[relation]]
-subject = "service:receiver"
-relation = "editor"
-object = "artifact/document:*"
-why = "Writes documents: the receiver calls the document routes for the account it acts for."
-
-[[relation]]
-subject = "service:receiver"
-relation = "act_for"
-object = "artifact/user:*"
-why = "Names the account it acts for in Owner-Key: the receiver calls the document routes for the account it acts for."
-
-[[relation]]
 subject = "service:research"
 relation = "viewer"
 object = "artifact/document:*"
@@ -148,11 +130,36 @@ relation = "act_for"
 object = "artifact/user:*"
 why = "Names the account it acts for in Owner-Key: an edition is filed as a document and shared by link."
 
+# A work filed under an organisation unit is filed and read for the unit, named in Owner-Unit.
 [[relation]]
 subject = "service:agency"
 relation = "act_for"
 object = "artifact/unit:*"
 why = "A supervisor filed under an organisation unit acts for the unit through Owner-Unit."
+
+[[relation]]
+subject = "service:research"
+relation = "act_for"
+object = "artifact/unit:*"
+why = "A research run of an organisation unit files its result for the unit through Owner-Unit."
+
+[[relation]]
+subject = "service:voice"
+relation = "act_for"
+object = "artifact/unit:*"
+why = "A voice brief of an organisation unit's program attaches its sound for the unit through Owner-Unit."
+
+[[relation]]
+subject = "service:paint"
+relation = "act_for"
+object = "artifact/unit:*"
+why = "A drawing for an organisation unit attaches its picture for the unit through Owner-Unit."
+
+[[relation]]
+subject = "service:news"
+relation = "act_for"
+object = "artifact/unit:*"
+why = "An edition made for an organisation unit is filed for the unit through Owner-Unit."
 
 # Health
 [[relation]]
@@ -167,11 +174,12 @@ why = "The testbed's health check reads GET /health."
 #   with no document behind them; whoever passes the screens or the document classes above reads them.
 # no relation: the office engine calls back under the access token of the file it opens, judged as a link.
 # no relation: the `bmo-artifact` command naming no owner reads the service's own settings file, an operating-system
-#   file mode, and calls the routes as the unit that runs it.
+#   file mode, and calls the routes under the service's own token.
 # no relation: the tool host's `artifact-tool`, and the command acting for an owner a run's environment names, call
 #   under the agency's key, judged by the lines for `service:agency`, and once more under the settings' token where the
 #   key is refused.
 # no relation: the whole-machine file ground (`BMO_TASK_LOCKED`, the receiver's answer, `GET /ground`) is a file
 #   permission of the machine, decided by the receiver, between no two principals of the platform.
-# no relation: outgoing calls to Microsoft Graph, to a page-token service and to the page reader are calls to
-#   services outside the platform's relations.
+# no relation: the receiver calls no route of this service.
+# no relation: outgoing calls to Microsoft Graph go to a service outside the platform, and the page reader is a
+#   library of this process; the page token road's own service declares and judges who it lends a token to.

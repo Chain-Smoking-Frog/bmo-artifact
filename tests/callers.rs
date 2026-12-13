@@ -100,7 +100,10 @@ fn the_declaration_names_the_callers_the_routes_judge() {
   assert!(holds("service:web", "act_for", &designed::people()));
   assert!(holds("service:agency", "editor", &designed::documents()));
   assert!(holds("service:agency", "act_for", &designed::people()));
-  assert!(holds("service:agency", "act_for", "artifact/unit:*"));
+  // Every caller that names an organisation unit in Owner-Unit acts for it under its own key.
+  for caller in ["agency", "research", "voice", "paint", "news"] {
+    assert!(holds(&format!("service:{caller}"), "act_for", "artifact/unit:*"), "{caller}");
+  }
   assert!(holds("service:testbed", "viewer", designed::HEALTH));
 }
 

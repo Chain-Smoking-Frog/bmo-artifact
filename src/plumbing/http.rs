@@ -550,14 +550,16 @@ async fn keyed(standing: &Standing, key: &str, asked: Asked) -> Result<Credentia
 
 // Every call presents a bearer and is marked with whose it is: one of the settings' tokens, which stay accepted,
 // or the key of a unit the account service answers holds the relation the call asks. A call presenting none is
-// refused 401, and where an account service is named a bearer that is no token is asked of it as a key.
+// refused 401, and where an account service is named a bearer that is no token of the settings is asked of it as a
+// key. The console's token while no face stands is such a token: it is refused 401 and never sent on as a key.
 async fn bearer(State(standing): State<Arc<Standing>>, mut request: Request, next: Next) -> Response {
   let Some(presented) = presented(&request).map(str::to_owned) else {
     return unauthorized().into_response();
   };
+  let may_be_key = standing.accounts.named() && presented != standing.settings.console.token;
   let credential = match token_of(&standing, &presented) {
     Some(credential) => Ok(credential),
-    None if standing.accounts.named() => keyed(&standing, &presented, Asked::of(&request)).await,
+    None if may_be_key => keyed(&standing, &presented, Asked::of(&request)).await,
     None => Err(unauthorized()),
   };
 
@@ -652,7 +654,8 @@ pub fn router(standing: Standing) -> Result<Router, Vec<String>> {
     .fallback(no_route)
     .layer(middleware::from_fn_with_state(Arc::clone(&standing), bearer));
 
-  // The face's routes stand behind its own guard alone, which takes the console's token and no other.
+  // The face's routes stand behind its own guard alone, which takes the console's token, or the key of a unit
+  // holding a relation on the screens, and no other bearer.
   if let Some(face) = &face {
     router = router.merge(face.router());
   }

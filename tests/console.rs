@@ -89,8 +89,8 @@ fn no_face_stands_without_a_console_token_or_over_a_bundle_naming_no_layer() {
   assert!(console::face(&console(CONSOLE_TOKEN), &accounts, TOKEN).is_err());
 }
 
-// Where no face stands the console is left with nothing, so it leaves the service out: its token is no key the
-// account service knows, which the stand-in answers as it does any bearer that is none of the settings' tokens.
+// Where no face stands the console is left with nothing, so it leaves the service out: its token is refused as no
+// token at all, and is never asked of the account service as a key.
 #[tokio::test]
 async fn where_no_face_stands_the_console_token_reaches_nothing() {
   let service = Service::with_console(&[("bundle.js", MODULE), ("words.json", WORDS)]).await;
@@ -100,12 +100,30 @@ async fn where_no_face_stands_the_console_token_reaches_nothing() {
       .call_by(Some(CONSOLE_TOKEN), Method::GET, path, None, &[("owner-role", "member")])
       .await;
 
-    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{path}");
+    assert_eq!(refused.status, StatusCode::UNAUTHORIZED, "{path}");
   }
 
   let answered = service.call_by(Some(TOKEN), Method::GET, "/documents", None, &[]).await;
 
   assert_eq!(answered.status, StatusCode::OK);
+}
+
+// The face takes the console's token and an admitted key alone, so the service's own token and a key the account
+// service admits to nothing are each refused 401, which a deployment's console probe holds them to.
+#[tokio::test]
+async fn the_face_refuses_the_services_own_token_and_a_key_it_does_not_admit_as_unauthorized() {
+  let service = Service::new().await;
+
+  for bearer in [TOKEN, "sk-bmo-unknown"] {
+    for path in ["/console-manifest", "/console/bundle.js"] {
+      let refused = service
+        .call_by(Some(bearer), Method::GET, path, None, &[("owner-role", "administrator")])
+        .await;
+
+      assert_eq!(refused.status, StatusCode::UNAUTHORIZED, "{path} {bearer}");
+      assert_eq!(refused.json()["code"], "unauthorized", "{path} {bearer}");
+    }
+  }
 }
 
 #[tokio::test]

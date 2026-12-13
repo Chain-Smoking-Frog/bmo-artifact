@@ -42,8 +42,8 @@ flowchart TD
   the key of a unit the account service judges (「Callers」). A missing bearer is refused 401 `unauthorized`, and
   so is a wrong one where no account service is named. The service's token must be named, and with none the server
   does not start; an empty console token lets no console in.
-- **The service's token reaches every route but the console face,** which takes the console's token alone.
-  The console's token reaches only the console face and what its screens use, under the guard 「The console」
+- **The service's token reaches every route but the console face,** which takes the console's token, or the key
+  of a unit holding a relation on the screens (「Callers」), and no other bearer. The console's token reaches only the console face and what its screens use, under the guard 「The console」
   states.
 - **The paths carry no prefix.** Whatever serves the service to a browser mounts it under its own path.
 - **What a caller reads depends on who it reads for** (「Readers」).
@@ -62,7 +62,7 @@ flowchart TD
 | Status | `code` | When |
 |---|---|---|
 | 400 | `bad-request` | the body, the query or a path key is not the shape the route takes, or a call names both an account and a unit (「Readers」); the sentence names what |
-| 401 | `unauthorized` | the token is missing or wrong, or is the service's on the console face |
+| 401 | `unauthorized` | the token is missing or wrong, or is one the console face does not admit, the service's own among them |
 | 403 | `forbidden` | the console's token on a route its screens do not use, or without the role or owner key the screen needs; a reader on a route that changes a document or how it is shared, where it reads the document alone; a call naming no owner on a route that files or changes; any reader not holding `admin` on `platform:root` on a route that reaches every document (「Readers」) |
 | 404 | `no-route` | no route answers this method and path |
 | 404 | `not-found` | nothing stands at the key the path names |
@@ -87,7 +87,9 @@ flowchart TD
 
 A call reads for one of three readers, and the reader decides which documents it reaches (docs/artifact.md,
 「Owners」). Every reader is an owner the call names, or none: no caller, the holder of the service's own token
-among them, reaches every document.
+among them, reaches every document. What this section says of a call on the service's token holds of a call under
+the key of a unit holding a relation on the documents, and what it says of the console's token of a call under a
+key holding one on the screens (「Callers」).
 
 - **An account reader** is the account a call names in `Owner-Key`, by its number: the console relaying for any
   signed-in reader, and a caller holding the service's token that names an account, as a supervisor's MCP server and
@@ -140,6 +142,8 @@ among them, reaches every document.
   tokens are still taken; a bearer that is neither is asked of the account service, `POST /callers/check` with it
   as `key`, and an unknown key, or one whose unit does not hold the relation, is refused 403 `forbidden`; where the
   account service does not answer, 502 `upstream-failed`.
+- **The console face answers a key as it answers its token:** a bearer it does not admit, an unknown key among
+  them, is refused 401 `unauthorized` there.
 - **The relation asked is the route's:** `viewer` for `GET`, `HEAD` and `OPTIONS`, `editor` for any other method, on
   `artifact/screen:*` for the console's screens, which makes the call the console's under the face's guard, and on
   `artifact/document:*` for every other unit, which makes it the service's. `GET /health` is also open to a unit
@@ -160,7 +164,8 @@ among them, reaches every document.
   no account or a unit), and `administrator`, whether the account service answers that account holds `admin` on
   `platform:root` (「Readers」). It is the answer a call that opens a file of this machine takes where no
   receiver is named anywhere the call reads (「The artifact verb」 and 「The harness plugin」): the machine whole
-  where that relation holds, and `ground-unknown` otherwise. The route is reached by the service's token alone.
+  where that relation holds, and `ground-unknown` otherwise. The console's token does not reach the route; the
+  service's token and the key of a unit holding `viewer` on the documents do.
 
 ## Documents
 
@@ -670,7 +675,7 @@ somebody as, the address they keep rather than a copy they were sent.
   link, and the link serves the newest body whenever it is opened (docs/artifact.md, 「Share links」).
 - **The link is a share link like any other** once made: `GET /shares`, the share reads and `DELETE
   /shares/{token}` answer it, and its token answers what stood once it has ended.
-- **Only the service's token publishes.** The console's does not reach the route, since no screen files a
+- **The console does not publish.** Its token and its key do not reach the route, since no screen files a
   document.
 - **Each half is told:** a `document.created` for the document and a `share.created` for the link.
 
@@ -1054,8 +1059,8 @@ flowchart TD
   stylesheet `bundle.css` and the words `words.json` beside what bmo-ui's bundle build writes there.
 - **Where no face stands.** With no console token set, or where the face refuses the folder or the
   declaration when the service starts, the service runs with no face: `serve` says why, the console's token
-  is refused 401 `unauthorized` on every route, and the face's routes are `no-route` to the service's token,
-  so a console leaves the service out.
+  is refused 401 `unauthorized` on every route and never asked of the account service as a key, and the face's
+  routes are `no-route` to the service's token, so a console leaves the service out.
 - **The routes the screens use** are the reads of documents, their content, pictures, attachments,
   references, kinds and label values, one document's event stream, the keeping of a read and the documents most read, the reading, making and ending of share links, the reading, granting,
   changing and taking back of member shares, and the reading of the owner's company's units and the reading, granting
@@ -1116,8 +1121,9 @@ else:
     document keeps; a person or a unit that does not stand is answered with the local place;
   - `PUT /chain/kinds/artifact.storage/links/{link}/value` with `Owner-Key` and `Declared-By` `artifact`, for
     `PUT /storage/{link}`.
-- **The optional page-token service's page token road** is reached at the settings' `sharepoint.tokens` with `sharepoint.token`, the
-  caller token of this service's own the deployment gives it there, its body `account` and `scopes` `Files.ReadWrite.All` and `Sites.ReadWrite.All`, its answer
+- **The optional page-token service's page token road** is reached at the settings' `sharepoint.tokens`, under
+  this service's key where it has one, and once more under `sharepoint.token`, the caller token of this service's
+  own the deployment gives it there, where the key is refused 401 or 403; its body `account` and `scopes` `Files.ReadWrite.All` and `Sites.ReadWrite.All`, its answer
   `token` and `expiresAt` read and nothing else. The page-token service is no unit of this set, so no client crate of it is a
   dependency this repository can name: the route is called as this document fixes it. A refusal is said back as
   502 `upstream-failed` with its sentence.
@@ -1215,7 +1221,7 @@ worker:
 
 - **The console that serves this bundle** follows bmo-ui's `docs/console-bundles.md` on the release of bmo-ui
   the bundle names as its layer, and sets this service's share address to the bundle's share page; this
-  service answers only callers holding one of its tokens.
+  service answers only callers holding one of its tokens or a unit's key (「Callers」).
 - **The callers of the routes this service no longer serves:** research runs and their settings,
   narrations, the holding read by a chat id and the filing verbs are gone. A research run or a narration
   is a client's own work that files through this service's MCP server, and what a caller files is held
@@ -1225,9 +1231,9 @@ worker:
   the scopes or removes an account or a unit.
 - **bmo-web's client crate** carries `PUT /chain/kinds/{key}/links/{link}/value` with `Owner-Key` and
   `Declared-By`, which `PUT /storage/{link}` writes through; this service is built against a bmo-web that has it.
-- **The page-token service's configuration**, where a deployment has one, names this service among the page token
-  road's callers, with the token the deployment's `sharepoint.token` holds, before a document is
-  filed at a SharePoint place.
+- **The page-token service's configuration**, where a deployment has one, admits this service's key on its page
+  token road, or names this service among the road's callers with the token the deployment's `sharepoint.token`
+  holds, before a document is filed at a SharePoint place.
 - **Agency's chat line** starts `bmo-artifact mcp` in the supervisor's program, whose environment carries the owner
   that supervisor acts for: `BMO_OWNER_ACCOUNT`, its user's account for one of an account and the account agency names
   for the platform's own work for one of no account and no unit, or `BMO_OWNER_UNIT`, the unit's number for one filed under a unit. A job's
