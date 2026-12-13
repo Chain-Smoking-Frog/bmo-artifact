@@ -15,15 +15,16 @@ use crate::store::reach::{self, Owner};
 use crate::store::shares;
 use crate::wire::{OWNER_UNIT_HEADER, Permission};
 
-/// Who a call reads for.
+/// Who a call reads for. A caller on the service's side below is one holding the service's token, or the key of a
+/// unit holding a relation on the documents (`Credential::Service`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reader {
-  /// The account a call names in its owner key: the console relaying for any reader, or a caller holding the
-  /// service's token acting for one.
+  /// The account a call names in its owner key: the console relaying for any reader, or a caller on the service's
+  /// side acting for one.
   Account(AccountReader),
-  /// The organisation unit a caller holding the service's token names in `Owner-Unit`, by its number.
+  /// The organisation unit a caller on the service's side names in `Owner-Unit`, by its number.
   Unit(i64),
-  /// A caller holding the service's token that names no owner: it reads what a live share link opens alone.
+  /// A caller on the service's side that names no owner: it reads what a live share link opens alone.
   Keyless,
 }
 
@@ -81,9 +82,9 @@ pub fn no_owner() -> Refused {
 }
 
 impl Reader {
-  /// The reader a call reads for. A caller holding the service's token reads for the account its owner key names,
-  /// else for the unit `Owner-Unit` names, else for no owner, and is refused where it names both or a unit that is
-  /// no positive whole number; the console always reads for the account its owner key names, and never for a unit.
+  /// The reader a call reads for. A caller on the service's side reads for the account its owner key names, else
+  /// for the unit `Owner-Unit` names, else for no owner, and is refused where it names both or a unit that is no
+  /// positive whole number; the console always reads for the account its owner key names, and never for a unit.
   pub fn of(call: &Call) -> Result<Self, Refused> {
     let key = call.header(OWNER_KEY_HEADER).filter(|key| !key.is_empty());
 

@@ -56,15 +56,21 @@ struct Keyed {
 #[async_trait]
 impl KeyedConsole for Keyed {
   async fn admits(&self, key: &str, call: &Call<'_>) -> bool {
-    if key == self.service_token {
+    if key == self.service_token || !self.accounts.named() {
       return false;
     }
 
+    // The face takes a yes or a no alone, so an account service that did not answer is said here.
     self
       .accounts
       .caller_holds(key, relation_for(call.method), SCREENS)
       .await
-      .unwrap_or(false)
+      .unwrap_or_else(|why| {
+        eprintln!(
+          "whether a key may call the console face was not answered, so the call is refused: {why}"
+        );
+        false
+      })
   }
 }
 

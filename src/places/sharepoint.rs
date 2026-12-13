@@ -14,6 +14,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Grounds, Kept, Pending, Place, PlaceKind, Reading, field, text, unknown_field};
 use crate::Refusal;
+use crate::client::sent_under;
 use crate::now_ms;
 use crate::wire::{StorageField, StorageFieldShape};
 
@@ -273,16 +274,17 @@ impl Library {
     }
 
     let address = format!("{}/page-tokens", road.tokens.trim_end_matches('/'));
-    let answer = self
-      .grounds
-      .page_tokens
-      .post(address)
-      .bearer_auth(&road.token)
-      .json(&PageTokenAsk {
-        account,
-        scopes: &SCOPES,
-      })
-      .send()
+    // Under this service's own key where it holds one, and once more under the road's caller token where the key is
+    // refused.
+    let (bearer, old) = match &self.grounds.key {
+      Some(key) => (key.as_str(), Some(road.token.as_str()).filter(|old| !old.is_empty())),
+      None => (road.token.as_str(), None),
+    };
+    let asked = self.grounds.page_tokens.post(address).bearer_auth(bearer).json(&PageTokenAsk {
+      account,
+      scopes: &SCOPES,
+    });
+    let answer = sent_under(asked, old)
       .await
       .map_err(|why| Refusal::upstream(format!("the page token road was not reached: {why}")))?;
 

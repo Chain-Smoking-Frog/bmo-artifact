@@ -33,6 +33,8 @@ const LOGIN: &str = "kim";
 /// The company the owner stands in, and the unit under it they stand in.
 const COMPANY: i64 = 10;
 const TEAM: i64 = 11;
+/// The key the service calls under, where a test gives it one.
+const SERVICE_KEY: &str = "artifact-key";
 /// The caller token the service presents on the page token road.
 const CALLER: &str = "artifact-caller";
 
@@ -170,6 +172,10 @@ struct Microsoft {
   lent: Mutex<Vec<i64>>,
   parts: Mutex<usize>,
   down: Mutex<bool>,
+  /// The bearer of each call made on the page token road.
+  borrowed_with: Mutex<Vec<String>>,
+  /// The unit key the page token road admits beside the caller token; none where it takes no key.
+  admits_key: Mutex<Option<String>>,
   /// Where the stand-in listens, which an upload session's address stands under.
   address: Mutex<String>,
 }
@@ -179,7 +185,12 @@ async fn page_token(
   headers: HeaderMap,
   Json(asked): Json<Value>,
 ) -> Response {
-  if said(&headers, "authorization") != format!("Bearer {CALLER}") {
+  let bearer = said(&headers, "authorization");
+  let key = microsoft.admits_key.lock().expect("the key").clone();
+
+  microsoft.borrowed_with.lock().expect("the bearers").push(bearer.clone());
+
+  if bearer != format!("Bearer {CALLER}") && key.is_none_or(|key| bearer != format!("Bearer {key}")) {
     return refused(StatusCode::UNAUTHORIZED, "unauthorized");
   }
 
@@ -340,6 +351,10 @@ async fn microsoft_listening(microsoft: &Arc<Microsoft>) -> String {
 
 // The service over the stand-ins, its chain naming the library for the owner.
 async fn over_a_library() -> (Service, Arc<Chain>, Arc<Microsoft>) {
+  over_a_library_under(None).await
+}
+
+async fn over_a_library_under(key: Option<&str>) -> (Service, Arc<Chain>, Arc<Microsoft>) {
   let chain = Arc::new(Chain::default());
 
   *chain.value.lock().expect("the value") = Some(library_value());
@@ -347,15 +362,15 @@ async fn over_a_library() -> (Service, Arc<Chain>, Arc<Microsoft>) {
   let accounts = chain_listening(&chain).await;
   let microsoft = Arc::new(Microsoft::default());
   let graph = microsoft_listening(&microsoft).await;
-  let service = Service::with_settings(
-    &accounts,
-    &[
-      ("BMO_ARTIFACT_SHAREPOINT__GRAPH", graph.clone()),
-      ("BMO_ARTIFACT_SHAREPOINT__TOKENS", graph),
-      ("BMO_ARTIFACT_SHAREPOINT__TOKEN", CALLER.to_owned()),
-    ],
-  )
-  .await;
+  let settings = [
+    ("BMO_ARTIFACT_SHAREPOINT__GRAPH", graph.clone()),
+    ("BMO_ARTIFACT_SHAREPOINT__TOKENS", graph),
+    ("BMO_ARTIFACT_SHAREPOINT__TOKEN", CALLER.to_owned()),
+  ];
+  let service = match key {
+    Some(key) => Service::with_settings_under(&accounts, &settings, key).await,
+    None => Service::with_settings(&accounts, &settings).await,
+  };
 
   (service, chain, microsoft)
 }
@@ -547,6 +562,41 @@ async fn a_document_of_an_owner_whose_chain_names_a_library_is_kept_and_read_the
 }
 
 #[tokio::test]
+async fn a_page_token_is_asked_under_the_service_s_key_and_under_the_caller_token_where_refused() {
+  if support::is_skipped(
+    "a_page_token_is_asked_under_the_service_s_key_and_under_the_caller_token_where_refused",
+  ) {
+    return;
+  }
+
+  let keyed = format!("Bearer {SERVICE_KEY}");
+  let caller = format!("Bearer {CALLER}");
+
+  for (admits_key, asked) in [(true, vec![keyed.clone()]), (false, vec![keyed.clone(), caller.clone()])] {
+    let (service, _chain, microsoft) = over_a_library_under(Some(SERVICE_KEY)).await;
+
+    *microsoft.admits_key.lock().expect("the key") = admits_key.then(|| SERVICE_KEY.to_owned());
+
+    let made = service
+      .call_with(
+        Method::POST,
+        "/documents",
+        Some(json!({ "kind": "record", "title": "Keyed", "body": "Words.", "actorName": "tester", "labels": {} })),
+        &as_owner(),
+      )
+      .await;
+
+    assert_eq!(made.status, StatusCode::CREATED, "{}", made.json());
+    assert_eq!(
+      *microsoft.borrowed_with.lock().expect("the bearers"),
+      asked,
+      "admits the key: {admits_key}"
+    );
+    assert_eq!(*microsoft.lent.lock().expect("the tokens"), vec![7]);
+  }
+}
+
+#[tokio::test]
 async fn a_filing_no_token_is_lent_for_leaves_nothing() {
   if support::is_skipped("a_filing_no_token_is_lent_for_leaves_nothing") {
     return;
@@ -662,7 +712,6 @@ async fn a_links_storage_value_is_judged_and_written_in_the_callers_name() {
 const NODE: &str = "node-a";
 /// The token the node service's own reads are asked with on the stand-in.
 const NODE_TOKEN: &str = "node-service";
-const NODE_KEY: &str = "artifact-key";
 
 fn synced_value() -> Value {
   json!({ "place": "sync", "node": NODE, "folder": "/OneDrive/Docs/{login}/{document}" })
@@ -684,7 +733,7 @@ struct Machine {
 }
 
 async fn refusing_keys(State(machine): State<Arc<Machine>>, request: Request, next: Next) -> Response {
-  if admitted_node(request.headers(), NODE_KEY) {
+  if admitted_node(request.headers(), SERVICE_KEY) {
     machine.keyed.lock().expect("the keyed calls").push(request.uri().path().to_owned());
 
     return refused(StatusCode::FORBIDDEN, "forbidden");
@@ -898,7 +947,7 @@ async fn a_synced_place_asks_the_node_under_the_service_s_key_and_under_the_old_
     return;
   }
 
-  let (service, _chain, machine) = over_a_node_under(Some(NODE_KEY)).await;
+  let (service, _chain, machine) = over_a_node_under(Some(SERVICE_KEY)).await;
   let made = service
     .call_with(
       Method::POST,

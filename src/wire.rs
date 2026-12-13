@@ -8,8 +8,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// The header a caller holding the service's token names the organisation unit it acts for in, by its number, as
-/// `Owner-Key` names an account (`docs/api.md`, "Readers").
+/// The header a caller holding the service's token or a unit's key names the organisation unit it acts for in,
+/// by its number, as `Owner-Key` names an account (`docs/api.md`, "Readers").
 pub const OWNER_UNIT_HEADER: &str = "Owner-Unit";
 
 /// The caller's own metadata: an object of strings.
