@@ -41,6 +41,7 @@ src/
   console.rs               the declaration and bundle folder the console face is built from, and how a deployment reaches it
   signing.rs               the key a token the service hands out and reads back itself is signed with
   readings.rs              a reading's token
+  share_passes.rs          a share link's password hash and the pass that opens a link with a password
   office/                  the office engine: its discovery, a file's access token, its editor relayed, a file worked on its socket with the changes asked of it, and the line it runs by
   player.rs                bmo-ui's audio player script and its words, read from the player folder
   plumbing/                routes, commands, refusals, the bearer check and each route's OpenAPI operation

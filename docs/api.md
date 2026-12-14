@@ -64,11 +64,14 @@ flowchart TD
 | 400 | `bad-request` | the body, the query or a path key is not the shape the route takes, or a call names both an account and a unit (「Readers」); the sentence names what |
 | 401 | `unauthorized` | the token is missing or wrong, or is one the console face does not admit, the service's own among them |
 | 403 | `forbidden` | the console's token on a route its screens do not use, or without the role or owner key the screen needs; a reader on a route that changes a document or how it is shared, where it reads the document alone; a call naming no owner on a route that files or changes; any reader not holding `admin` on `platform:root` on a route that reaches every document (「Readers」) |
+| 403 | `password-required` | a share read or event stream asked with the token of a link that has a password, or with a pass that no longer holds (「Share links」) |
+| 403 | `wrong-password` | `GET /shares/{token}/pass` with a password that is not the link's |
 | 404 | `no-route` | no route answers this method and path |
 | 404 | `not-found` | nothing stands at the key the path names |
 | 409 | `conflict` | the member does not take the change: a body for a page, HTML for any other kind; a member or unit share of a document whose owner stands in no company, or a unit share of one with no owner; a kept file replaced while a window has it open in the office engine (「Office files」) |
 | 410 | `gone` | a share link that has ended, and what it opened; an event stream resumed from before the window the service keeps |
 | 413 | `too-large` | the body or an attachment is over its ceiling |
+| 429 | `too-many-attempts` | `GET /shares/{token}/pass` while the link is held after wrong passwords; `Retry-After` names the seconds left |
 | 422 | `read-only` | a member share asked with a permission other than `read` (「Member shares」) |
 | 422 | `other-company` | a member or a unit outside the company the document's owner stands in (「Member shares」, 「Unit shares」) |
 | 500 | `failed` | the service failed: its store or its file root; the sentence is the failure |
@@ -107,8 +110,9 @@ key holding one on the screens (「Callers」).
 - **A call naming no owner** is a call on the service's token with neither header. It reaches the documents a live
   share link opens (「Share links」) and no other, each to read alone, answered with `permission` `read`: it lists
   those whose link the account service answers holds `viewer` on them (a link it does not hold, or whose tuple has
-  ended, lists nothing, and one that does not answer refuses the call 502 `upstream-failed`), reads them and everything under them, and keeps a read as the one reader standing for every
-  caller without an account. Every route that files a document or changes one or how it is shared refuses it 403 `forbidden`, the
+  ended, lists nothing, and one that does not answer refuses the call 502 `upstream-failed`), reads them and everything under them, and keeps a read
+  as the one reader standing for every caller without an account. A link with a password opens nothing to it: its
+  document is neither listed nor read, and reading it directly is `not-found`. Every route that files a document or changes one or how it is shared refuses it 403 `forbidden`, the
   sentence saying the call names no owner: `POST /documents`, `POST /publications`, `POST /imports`, every route
   that changes or shares a document an account reader would be refused on where it reads it alone, `PUT
   /storage/{link}` and the routes of 「Removing an account or a unit」.
@@ -442,12 +446,14 @@ A share link opens one document for whoever holds its token. A document has at m
 | `url` | the share address the settings name, a `/` and the token |
 | `createdAt` | when it was made |
 | `expiresAt` | when it stops opening, null for a link with no end |
+| `password` | whether a password guards what it opens |
 
 | Route | Takes | Answers |
 |---|---|---|
 | `GET /shares` | query `documentId?`, `after?`, `limit?` | 200, a page of live links, oldest first; `after` is a `createdAt` |
-| `POST /shares` | `documentId`, `expiresAt?` | 201, the link made; 200, the live link that already stands |
+| `POST /shares` | `documentId`, `expiresAt?`, `password?` | 201, the link made; 200, the live link that already stands |
 | `GET /shares/{token}` | | 200, the link |
+| `PUT /shares/{token}/password` | `password`, a string or null | 200, the link |
 | `DELETE /shares/{token}` | | 204 |
 
 The **share reads** open, to whoever holds a live link's token, the one document it opens, each answering
@@ -465,12 +471,18 @@ what the route under `/documents/{documentId}` it stands for answers for that do
 | `GET /shares/{token}/references/{referenceId}` | | 200, the reference, its preview read |
 | `GET /shares/{token}/references/{referenceId}/image` | | 200, the page's preview picture |
 | `GET /shares/{token}/events` | query `after?`; the `Last-Event-ID` header | 200, the document's changes as server-sent events (「Events」) |
+| `GET /shares/{token}/pass` | query `password` | 200, a pass to the link's document |
 
 - **A page a share read sends** has its sounds play from the share route of their attachments
   (docs/artifact.md, 「An HTML page」).
 - **Every read and every making sweeps away the links whose time has passed,** each a `share.deleted`.
 - **`POST /shares`** refuses an `expiresAt` not in the future `bad-request`, and a document that does not
-  stand `not-found`.
+  stand `not-found`. A `password` guards the link it makes; the live link that already stands keeps the password
+  it has, or none.
+- **A password is 4 to 128 characters;** any other is `bad-request`. The service keeps its hash alone, and no
+  route answers it.
+- **`PUT /shares/{token}/password`** sets or changes the link's password, and `null` takes it off. It is held as
+  `DELETE /shares/{token}` is: a reader who reads the document alone is refused `forbidden`.
 - **A share read answers for a live token alone,** and only with what that link's document holds: an
   attachment or a reference of another document is `not-found`. `GET /shares/{token}` and the share reads
   are the whole of what the link opens.
@@ -479,6 +491,18 @@ what the route under `/documents/{documentId}` it stands for answers for that do
   link ended by its time, by `DELETE /shares/{token}` or by its document being let go of. `GET
   /shares/{token}` and every share read of that token answer so, and no live link stands there any more.
 - **A token that never named a link is `not-found`,** with the plain sentence saying so.
+- **A link with a password opens nothing on its token but `GET /shares/{token}`, its head and its pass.**
+  Every other share read and the event stream asked with that token answer 403 `password-required`.
+- **A pass opens what the link opens.** `GET /shares/{token}/pass` takes the password in the query `password`
+  and answers 200 `{pass, expiresAt}`, kept by no cache. The pass stands in the token's place in every share
+  read and the event stream, and every address the service writes for that document, the attachments a body
+  draws among them, carries it. It lasts twelve hours and holds while the link is live and keeps the password it
+  was given for: a password changed or taken off, or a link ended, leaves it `password-required`, and a link
+  ended leaves its token `gone` as before. A link with no password answers the pass `bad-request`.
+- **Wrong passwords hold the link.** A password that is not the link's is 403 `wrong-password`. After five in a
+  row, every try, the right password among them, is 429 `too-many-attempts` with `Retry-After` until the wait
+  has passed: thirty seconds, doubled with each further wrong password, to fifteen minutes at most. The right
+  password clears the count. The count is kept in memory, for each link.
 - **A reader with no token of the service's** opens a link through whoever serves the service to a
   browser: it reads the link, then the document and everything of it through the share reads, each carrying
   the token.
@@ -507,6 +531,8 @@ draws its card from, as data a console writes into the head of the page it serve
   word in none of it.
 - **It is held to the token** as a share read is: a token that never named a link is `not-found`, one whose
   link has ended `gone`, and where no console face stands it is `not-found`.
+- **A link with a password answers a bare head:** `title` is the pack's `artifact.preview.protected_title`, with
+  no `description`, `image` or `kind`, and `url`, `locale`, `siteName` and `type` as for any link.
 
 ### Readings
 
@@ -844,7 +870,7 @@ person runs.
 
 ## The artifact verb
 
-`bmo artifact doc --title <words> (--body <file> | --html <file>) [--file <path>]... [--replace <id> [--remove <name>]...] [--chat <room>] [--by <name>]`
+`bmo artifact doc --title <words> (--body <file> | --html <file>) [--file <path>]... [--replace <id> [--remove <name>]...] [--password-file <path> | --no-password] [--chat <room>] [--by <name>]`
 files a document from a shell and prints its number and the permanent link to hand to a reader, a line each,
 then a line for each file it attached, replaced or removed, naming the attachment's number and its name, with
 `replaced` or `removed` after it for those.
@@ -857,6 +883,8 @@ then a line for each file it attached, replaced or removed, naming the attachmen
 | `--file <path>` | A file attached to the document filed or rewritten, under its own name, the last part of its path; named again for each file |
 | `--replace <id>` | Rewrites that document under its number, which keeps its link and its attachments, in place of filing a new one; a `--file` under a name it keeps replaces that file |
 | `--remove <name>` | With `--replace`, removes the file the document keeps under that name; named again for each file |
+| `--password-file <path>` | Guards the document's link with the password the file's first line holds, its line end left off |
+| `--no-password` | Takes the password off the document's link; not named with `--password-file` |
 | `--chat <room>` | The room it is held under as its `scope`; it is the owner's own where left out |
 | `--by <name>` | Who files it: the supervisor of the turn the call runs in where left out, then `USER`; where none of the three names one, the verb refuses |
 
@@ -890,6 +918,8 @@ then a line for each file it attached, replaced or removed, naming the attachmen
 
 - **A new document goes through `POST /publications`,** a rewrite through `PATCH /documents/{documentId}` and
   `POST /shares`, which answers the live link that stands.
+- **A password is set once the link is read,** filed or rewritten alike, through `PUT /shares/{token}/password`. It is
+  read from a file alone, so it stands in no command line.
 - **Each file is attached through `POST /documents/{documentId}/attachments`** once the document is filed
   or rewritten, in the order the files are named, its type the one the service reads from its first bytes and
   its name (docs/artifact.md, 「Attachments」). A body draws a picture so attached by that name.
@@ -960,6 +990,7 @@ after. A page's files and every file that is no picture are attached as handed.
 | `artifact_shares` | `GET /shares` | the route's query | a page of links |
 | `artifact_share` | `POST /shares` | the route's body | the link |
 | `artifact_unshare` | `DELETE /shares/{token}` | `token` | an empty object |
+| `artifact_share_password` | `PUT /shares/{token}/password` | `token`, `password` | the link |
 | `artifact_import` | `POST /imports` | the route's body | the import |
 | `artifact_search` | `GET /documents` | `q`, `kind?`, `scope?` | a page of documents |
 

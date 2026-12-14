@@ -87,7 +87,7 @@ settings; no other unit reads or writes the database, and no other unit writes a
 | `search_sources` | reference | the page's address and title, and the piece of the body that refers to it |
 | `archive_attachments` | kept file | what it is read as, its type, size, name, role, path and when it was kept |
 | `search_images` | picture kept before the attachments held pictures | read once into the attachments, never written |
-| `web_search_shares` | share link | its token, its document, when it was made and when it ends |
+| `web_search_shares` | share link | its token, its document, when it was made and when it ends, and the hash of its password and when that was set, where it has one |
 | `web_search_share_notes` | link that has ended | its token, what it opened, that document's title, when it ended and why |
 | `artifact_member_shares` | document shared with one member | its document, the member's account key, the permission and when it was shared |
 | `artifact_unit_shares` | document shared with one organisation unit | its document, the unit's number as the account service keeps it, and when it was shared |
@@ -368,6 +368,18 @@ settings; no other unit reads or writes the database, and no other unit writes a
 - **A link's address** is the share address the settings name, a `/` and the token. What answers that
   address is whoever serves the service to a browser: it reads the link, then the document, its content, its
   files and its references through the share reads, each carrying the token (docs/api.md, 「Share links」).
+- **A link may carry a password,** set as it is made or later, changed or taken off by a reader who holds the
+  document whole. The service keeps the password's argon2id hash and the second it was set, never the password.
+- **A link with a password opens its document only through a pass:** its token reads the link, its head and its
+  pass alone. A pass is signed by the service, as a reading is, with a key of its own; it names the link's token,
+  the second its password was set and when the pass ends, twelve hours after it was given. It stands in the
+  token's place, so every address written for the document, a picture's and the event stream's among them, opens
+  with it unchanged. A password changed or taken off changes or clears that second, so every pass given before
+  holds no more.
+- **Wrong passwords hold a link for a while:** after five in a row, every try waits thirty seconds, doubled with
+  each further wrong one, to fifteen minutes. The count is kept for each link in memory: it is cleared by the
+  right password and by a restart. Every call reaches the service through the console, so a reader's address
+  tells nobody apart.
 
 ## Links
 
@@ -384,7 +396,10 @@ settings; no other unit reads or writes the database, and no other unit writes a
   for or fails to answer is refused, never taken. Where no account service is named, the token's own check stands
   alone.
 - **A call naming no owner reads a linked document as its link is judged:** the link of the document, found by the
-  document's number, is asked of the account service the same way.
+  document's number, is asked of the account service the same way. A link with a password is no link to it: its
+  document is neither listed nor read.
+- **A pass is judged as its link:** once its signature holds, the link it names is asked of the account service by
+  the link's own token.
 - **The listing a call naming no owner makes is of the documents whose link the account service holds:** each live
   link's `viewer` on its document is asked in one batch, after the pass, and only the documents it answers yes for are
   listed, searched or counted, in `GET /documents`, `GET /shares`, the label values and the reads. A link the account
@@ -980,6 +995,9 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
     document keeps one, and neither where it keeps none; `twitter:card` is `summary_large_image` with a
     picture and `summary` without;
   - a request that search engines not index or follow it, a link that opens nothing included.
+- **A link with a password draws a bare card:** its title is the pack's `artifact.preview.protected_title`, and it
+  has no description and no picture, since a document's title and cover may say what it holds. Its type, address,
+  site name and locale are as for any link.
 - **The head reaches a card with no script run.** The service answers the head's values as data at
   `GET /shares/{token}/head` (docs/api.md, 「Share links」), in the language the console asks in, and its manifest
   names that read under `shareHead`, so a console that loads the module in the browser writes the tags into the
@@ -987,6 +1005,16 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
   the bundle in renders them as the page is rendered. The page still sets its head once the module runs.
 - **A link that has ended says so on its page:** the reader is told the link has ended, where a token that
   never named one is told the document could not be opened.
+- **A share page whose link has a password asks for it first,** and draws nothing of the document until it is
+  given: a password field with a toggle that shows what is typed, the open button, and under the field why a try
+  was refused, the wait left where wrong passwords hold the link. The pass it is given is kept in the browser
+  tab's session storage under the link's token, and every read of the page carries it in the token's place; a read
+  answered `password-required` drops it and asks again.
+- **A link's password** is set from the document's row, beside sharing, in a dialog of the screen's own built on
+  bmo-ui's settings dialog, since bmo-ui's share dialog takes no part a host brings. It is offered only to a
+  reader who holds the document whole, and reads the live link afresh each time it opens. With no link it says in
+  one line to make the link in sharing first; with one it sets, changes and takes off the password, and a refusal
+  says why inside the dialog.
 
 ## Out of scope
 
