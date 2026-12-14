@@ -20,6 +20,7 @@ export type ArtifactOfficeFormats = Schemas["OfficeFormats"];
 export type ArtifactOfficeSession = Schemas["OfficeSession"];
 export type ArtifactReferencePage = Schemas["ReferencePage"];
 export type ArtifactShare = Schemas["Share"];
+export type ArtifactSharePass = Schemas["SharePass"];
 export type ArtifactSharePage = Schemas["SharePage"];
 export type ArtifactMemberShare = Schemas["MemberShare"];
 export type ArtifactMemberSharePage = Schemas["MemberSharePage"];

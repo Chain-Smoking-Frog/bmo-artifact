@@ -5,7 +5,8 @@
       "instruction": "指示文",
       "references_count": "参照ページ {n}",
       "source": "出典 {mark}",
-      "unit_share": "組織に共有"
+      "unit_share": "組織に共有",
+      "link_password": "リンクのパスワード"
     },
     "label": {
       "actor": "投稿者",
@@ -38,7 +39,12 @@
       "span_forever": "無期限",
       "units": "組織",
       "company": "会社",
-      "unit_number": "組織 #{n}"
+      "unit_number": "組織 #{n}",
+      "password": "パスワード",
+      "password_guard": "パスワードで保護",
+      "new_password": "新しいパスワード",
+      "wait_seconds": "{n}秒",
+      "wait_minutes": "{n}分"
     },
     "kind": {
       "import": "原文",
@@ -91,7 +97,11 @@
       "view_picture": "{name}を拡大表示",
       "ask_again": "再リクエスト",
       "share_units": "組織に共有",
-      "open_file": "開く"
+      "open_file": "開く",
+      "show_password": "パスワードを表示",
+      "hide_password": "パスワードを隠す",
+      "open_link": "開く",
+      "link_password": "リンクのパスワード"
     },
     "aria": {
       "category": "分類",
@@ -117,7 +127,13 @@
       "partly_original": "一部は原文のまま表示しています。",
       "units_loading": "共有先の組織を読み込み中…",
       "no_units": "共有先の組織なし",
-      "file_opening": "ファイルを開いています…"
+      "file_opening": "ファイルを開いています…",
+      "link_loading": "共有リンクを読み込み中…",
+      "no_link": "先に共有でリンクを作成してください。"
+    },
+    "message": {
+      "password_kept": "空欄のままにすると現在のパスワードを使い続けます。",
+      "password_length": "4〜128文字"
     },
     "error": {
       "attachment_read_failed": "添付を読み込めませんでした。",
@@ -131,7 +147,13 @@
       "units_read_failed": "組織を読み込めませんでした。",
       "unit_share_failed": "組織に共有できませんでした。",
       "unit_other_company": "他社の組織には共有できません。",
-      "file_open_failed": "ファイルを開けませんでした。"
+      "file_open_failed": "ファイルを開けませんでした。",
+      "wrong_password": "パスワードが正しくありません。",
+      "too_many_attempts": "パスワードを何度も間違えました。{wait}後にもう一度お試しください。",
+      "password_length": "パスワードは4〜128文字にしてください。",
+      "link_read_failed": "共有リンクを読み込めませんでした。",
+      "password_forbidden": "文書全体の権限を持つ人だけがパスワードを設定できます。",
+      "password_save_failed": "パスワードを保存できませんでした。"
     },
     "player": {
       "common": {
@@ -157,7 +179,8 @@
     "preview": {
       "described": "{kind} · {description}",
       "locale": "ja_JP",
-      "site_name": "BMO"
+      "site_name": "BMO",
+      "protected_title": "パスワードで保護された文書"
     },
     "reading": {
       "script": "Hiragana,Katakana"

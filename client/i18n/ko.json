@@ -5,7 +5,8 @@
       "instruction": "지시문",
       "references_count": "참조 페이지 {n}",
       "source": "출처 {mark}",
-      "unit_share": "조직에 공유"
+      "unit_share": "조직에 공유",
+      "link_password": "링크 비밀번호"
     },
     "label": {
       "actor": "올린 사람",
@@ -38,7 +39,12 @@
       "span_forever": "무기한",
       "units": "조직",
       "company": "회사",
-      "unit_number": "조직 #{n}"
+      "unit_number": "조직 #{n}",
+      "password": "비밀번호",
+      "password_guard": "비밀번호로 보호",
+      "new_password": "새 비밀번호",
+      "wait_seconds": "{n}초",
+      "wait_minutes": "{n}분"
     },
     "kind": {
       "import": "원문",
@@ -91,7 +97,11 @@
       "view_picture": "{name} 크게 보기",
       "ask_again": "다시 요청",
       "share_units": "조직에 공유",
-      "open_file": "열기"
+      "open_file": "열기",
+      "show_password": "비밀번호 표시",
+      "hide_password": "비밀번호 숨기기",
+      "open_link": "열기",
+      "link_password": "링크 비밀번호"
     },
     "aria": {
       "category": "분류",
@@ -117,7 +127,13 @@
       "partly_original": "일부는 원문으로 표시됩니다.",
       "units_loading": "공유 대상 조직 불러오는 중…",
       "no_units": "공유 대상 조직 없음",
-      "file_opening": "파일 여는 중…"
+      "file_opening": "파일 여는 중…",
+      "link_loading": "공유 링크 불러오는 중…",
+      "no_link": "공유에서 링크를 먼저 만드세요."
+    },
+    "message": {
+      "password_kept": "비워 두면 지금 비밀번호를 그대로 씁니다.",
+      "password_length": "4~128자"
     },
     "error": {
       "attachment_read_failed": "첨부를 읽지 못했습니다.",
@@ -131,7 +147,13 @@
       "units_read_failed": "조직을 불러오지 못했습니다.",
       "unit_share_failed": "조직에 공유하지 못했습니다.",
       "unit_other_company": "다른 회사의 조직에는 공유할 수 없습니다.",
-      "file_open_failed": "파일을 열지 못했습니다."
+      "file_open_failed": "파일을 열지 못했습니다.",
+      "wrong_password": "비밀번호가 맞지 않습니다.",
+      "too_many_attempts": "비밀번호를 여러 번 틀렸습니다. {wait} 후에 다시 시도하세요.",
+      "password_length": "비밀번호는 4~128자여야 합니다.",
+      "link_read_failed": "공유 링크를 읽지 못했습니다.",
+      "password_forbidden": "문서 전체 권한이 있는 사람만 비밀번호를 정할 수 있습니다.",
+      "password_save_failed": "비밀번호를 저장하지 못했습니다."
     },
     "player": {
       "common": {
@@ -157,7 +179,8 @@
     "preview": {
       "described": "{kind} · {description}",
       "locale": "ko_KR",
-      "site_name": "BMO"
+      "site_name": "BMO",
+      "protected_title": "비밀번호로 보호된 문서"
     },
     "reading": {
       "script": "Hangul"

@@ -5,7 +5,8 @@
       "instruction": "指令",
       "references_count": "参考页面 {n}",
       "source": "来源 {mark}",
-      "unit_share": "共享给组织"
+      "unit_share": "共享给组织",
+      "link_password": "链接密码"
     },
     "label": {
       "actor": "上传者",
@@ -38,7 +39,12 @@
       "span_forever": "永久",
       "units": "组织",
       "company": "公司",
-      "unit_number": "组织 #{n}"
+      "unit_number": "组织 #{n}",
+      "password": "密码",
+      "password_guard": "密码保护",
+      "new_password": "新密码",
+      "wait_seconds": "{n} 秒",
+      "wait_minutes": "{n} 分钟"
     },
     "kind": {
       "import": "原文",
@@ -91,7 +97,11 @@
       "view_picture": "放大查看 {name}",
       "ask_again": "重新请求",
       "share_units": "共享给组织",
-      "open_file": "打开"
+      "open_file": "打开",
+      "show_password": "显示密码",
+      "hide_password": "隐藏密码",
+      "open_link": "打开",
+      "link_password": "链接密码"
     },
     "aria": {
       "category": "分类",
@@ -117,7 +127,13 @@
       "partly_original": "部分内容以原文显示。",
       "units_loading": "正在加载共享的组织…",
       "no_units": "未共享给任何组织",
-      "file_opening": "正在打开文件…"
+      "file_opening": "正在打开文件…",
+      "link_loading": "正在加载共享链接…",
+      "no_link": "请先在共享中创建链接。"
+    },
+    "message": {
+      "password_kept": "留空则继续使用当前密码。",
+      "password_length": "4 到 128 个字符"
     },
     "error": {
       "attachment_read_failed": "无法读取附件。",
@@ -131,7 +147,13 @@
       "units_read_failed": "无法读取组织。",
       "unit_share_failed": "无法共享给该组织。",
       "unit_other_company": "无法共享给其他公司的组织。",
-      "file_open_failed": "无法打开文件。"
+      "file_open_failed": "无法打开文件。",
+      "wrong_password": "密码不正确。",
+      "too_many_attempts": "密码错误次数过多。请在 {wait} 后重试。",
+      "password_length": "密码须为 4 到 128 个字符。",
+      "link_read_failed": "无法读取共享链接。",
+      "password_forbidden": "只有拥有整个文档权限的人才能设置密码。",
+      "password_save_failed": "无法保存密码。"
     },
     "player": {
       "common": {
@@ -157,7 +179,8 @@
     "preview": {
       "described": "{kind} · {description}",
       "locale": "zh_CN",
-      "site_name": "BMO"
+      "site_name": "BMO",
+      "protected_title": "受密码保护的文档"
     },
     "reading": {
       "script": "Han"

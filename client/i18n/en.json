@@ -5,7 +5,8 @@
       "instruction": "Instruction",
       "references_count": "Referred pages {n}",
       "source": "Source {mark}",
-      "unit_share": "Share with units"
+      "unit_share": "Share with units",
+      "link_password": "Link password"
     },
     "label": {
       "actor": "Filed by",
@@ -38,7 +39,12 @@
       "span_forever": "No end",
       "units": "Units",
       "company": "Company",
-      "unit_number": "Unit #{n}"
+      "unit_number": "Unit #{n}",
+      "password": "Password",
+      "password_guard": "Password protection",
+      "new_password": "New password",
+      "wait_seconds": "{n} s",
+      "wait_minutes": "{n} min"
     },
     "kind": {
       "import": "Original",
@@ -91,7 +97,11 @@
       "view_picture": "View {name}",
       "ask_again": "Ask again",
       "share_units": "Share with units",
-      "open_file": "Open"
+      "open_file": "Open",
+      "show_password": "Show password",
+      "hide_password": "Hide password",
+      "open_link": "Open",
+      "link_password": "Link password"
     },
     "aria": {
       "category": "Category",
@@ -117,7 +127,13 @@
       "partly_original": "Some parts stand in the original.",
       "units_loading": "Loading the units it is shared with…",
       "no_units": "Shared with no unit",
-      "file_opening": "Opening the file…"
+      "file_opening": "Opening the file…",
+      "link_loading": "Loading the share link…",
+      "no_link": "Make a link in sharing first."
+    },
+    "message": {
+      "password_kept": "Leave it empty to keep the current password.",
+      "password_length": "4 to 128 characters"
     },
     "error": {
       "attachment_read_failed": "The attachment could not be read.",
@@ -131,7 +147,13 @@
       "units_read_failed": "The units could not be read.",
       "unit_share_failed": "The document could not be shared with the unit.",
       "unit_other_company": "A document cannot be shared with a unit of another company.",
-      "file_open_failed": "Could not open the file."
+      "file_open_failed": "Could not open the file.",
+      "wrong_password": "The password is not correct.",
+      "too_many_attempts": "Too many wrong passwords. Try again in {wait}.",
+      "password_length": "A password is 4 to 128 characters.",
+      "link_read_failed": "Could not read the share link.",
+      "password_forbidden": "Only someone who holds the whole document can set its password.",
+      "password_save_failed": "Could not save the password."
     },
     "player": {
       "common": {
@@ -157,7 +179,8 @@
     "preview": {
       "described": "{kind} · {description}",
       "locale": "en_US",
-      "site_name": "BMO"
+      "site_name": "BMO",
+      "protected_title": "A document with a password"
     },
     "reading": {
       "script": "Latin"

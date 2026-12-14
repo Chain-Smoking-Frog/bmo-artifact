@@ -80,6 +80,8 @@
 
       <ShareDialog v-model:open="shareOpen" :road="road" :members="members" :explain="explainShare" :spans="spans" :subject="held?.document.title" />
 
+      <ArtifactSharePasswordDialog v-if="shareable" v-model:open="passwordOpen" :document-id="documentId" :subject="held?.document.title" />
+
       <ArtifactUnitShareDialog v-if="unitShareable" v-model:open="unitShareOpen" :document-id="documentId" :subject="held?.document.title" />
     </template>
   </UDashboardPanel>
@@ -145,6 +147,7 @@ const narrow = useNarrow("(max-width: 1023px)");
 const sideOpen = ref(false);
 const shareOpen = ref(false);
 const unitShareOpen = ref(false);
+const passwordOpen = ref(false);
 const instructionOpen = ref(false);
 
 const documentId = computed(() => Number(route.params.id));
@@ -238,6 +241,10 @@ function openShare(): void {
   shareOpen.value = true;
 }
 
+function openPassword(): void {
+  passwordOpen.value = true;
+}
+
 function openUnitShare(): void {
   unitShareOpen.value = true;
 }
@@ -275,15 +282,20 @@ const shareable = computed(() => held.value !== null && (held.value.document.per
 const unitShareable = computed(() => shareable.value && (held.value?.document.owner ?? null) !== null);
 
 // All the actions on the document the screen's row offers, so none stands anywhere else on it: its instruction where
-// it carries one, what its kind offers of its own, and its sharing and its sharing with units where the reader may
-// share it; its properties close the group.
+// it carries one, what its kind offers of its own, and its sharing, its link's password and its sharing with units
+// where the reader may share it; its properties close the group.
 const actions = computed<BarAction[]>(() =>
   held.value === null
     ? []
     : [
         ...(instruction.value === null ? [] : [{ id: "instruction", label: t("artifact.action.instruction"), icon: "i-material-symbols-assignment-outline", onSelect: openInstruction }]),
         ...ownActions.value,
-        ...(shareable.value ? [{ id: "share", label: t("artifact.action.share"), icon: "i-material-symbols-share-outline", onSelect: openShare }] : []),
+        ...(shareable.value
+          ? [
+              { id: "share", label: t("artifact.action.share"), icon: "i-material-symbols-share-outline", onSelect: openShare },
+              { id: "link-password", label: t("artifact.action.link_password"), icon: "i-material-symbols-lock-outline", onSelect: openPassword }
+            ]
+          : []),
         ...(unitShareable.value ? [{ id: "share-units", label: t("artifact.action.share_units"), icon: "i-material-symbols-account-tree-outline", onSelect: openUnitShare }] : [])
       ]
 );

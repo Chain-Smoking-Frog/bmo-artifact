@@ -8,11 +8,13 @@ import type {
   ArtifactKind,
   ArtifactReference,
   ArtifactReferencePage,
-  ArtifactShare
+  ArtifactShare,
+  ArtifactSharePass
 } from "../../shared/types";
 
 // The reads a share page makes of the one document its link opens, each a share read carrying the token
-// (`docs/api.md`, "Share links"), which is the whole of what a reader with no sign-in holds.
+// (`docs/api.md`, "Share links"), which is the whole of what a reader with no sign-in holds. A link with a password
+// reads itself alone on its token; every other read carries the pass its password opened in the token's place.
 
 function sharedAddress(token: string, path = ""): string {
   return artifactAddress(`/shares/${encodeURIComponent(token)}${path}`);
@@ -21,6 +23,11 @@ function sharedAddress(token: string, path = ""): string {
 /** The link itself: its address, the share address the service's settings name and the token. */
 export function readSharedLink(token: string): Promise<ArtifactShare> {
   return $fetch<ArtifactShare>(sharedAddress(token));
+}
+
+/** A pass to the document a link with a password opens, for the password it was given. */
+export function openSharedLink(token: string, password: string): Promise<ArtifactSharePass> {
+  return $fetch<ArtifactSharePass>(sharedAddress(token, "/pass"), { query: { password } });
 }
 
 /**
@@ -86,5 +93,31 @@ export function sharedEventsAddress(token: string): string {
  * where a token that never named one is 404.
  */
 export function linkEnded(error: unknown): boolean {
-  return (error as { data?: { code?: unknown } } | null)?.data?.code === "gone";
+  return refusalCode(error) === "gone";
+}
+
+function refusalCode(error: unknown): unknown {
+  return (error as { data?: { code?: unknown } } | null)?.data?.code;
+}
+
+/** Whether a read was refused for want of a pass: a link with a password asked on its token, or a pass that no longer holds. */
+export function passNeeded(error: unknown): boolean {
+  return refusalCode(error) === "password-required";
+}
+
+/** Whether a pass was refused because the password given is not the link's. */
+export function passwordWrong(error: unknown): boolean {
+  return refusalCode(error) === "wrong-password";
+}
+
+/**
+ * The seconds a link held after wrong passwords asks to wait, from the answer's `Retry-After`; null where the
+ * refusal is another.
+ */
+export function passHeldFor(error: unknown): number | null {
+  if (refusalCode(error) !== "too-many-attempts") return null;
+
+  const said = Number((error as { response?: { headers?: Headers } }).response?.headers?.get("retry-after") ?? "");
+
+  return Number.isFinite(said) && said > 0 ? Math.ceil(said) : 1;
 }

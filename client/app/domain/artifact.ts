@@ -181,6 +181,14 @@ export async function shareOf(documentId: number): Promise<ArtifactShare | null>
   return page.items[0] ?? null;
 }
 
+/**
+ * Sets, changes or takes off (null) the password of the live link `token` names (`docs/api.md`, "Share links");
+ * answers the link as it then stands.
+ */
+export function setSharePassword(token: string, password: string | null): Promise<ArtifactShare> {
+  return $fetch<ArtifactShare>(artifactAddress(`/shares/${encodeURIComponent(token)}/password`), { method: "PUT", body: { password } });
+}
+
 /** Every live link, by the document it opens: what the list's share badges read (docs/artifact.md, 「Where a person reads it」). */
 export async function readLiveShares(): Promise<Map<number, ArtifactShare>> {
   const links = new Map<number, ArtifactShare>();
