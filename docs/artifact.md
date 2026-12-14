@@ -765,7 +765,8 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
     actions on the document as one group, opening its instruction where it carries one, then for a markdown
     document its referred pages where they do not stand beside it, saving its file, sharing it and its
     properties, and for a page opening it in a tab of its own, saving it, sharing it and its properties; a group
-    of four or more folds into one menu, and three or fewer stand as icon buttons named in their tooltips. Then a
+    of four or more folds into one menu, and three or fewer stand as icon buttons named in their tooltips. Under a
+    console that frames the screen (`bmo-console-framed`), neither the bar nor the row stands. Then a
     markdown document's masthead — its kind, its title, what it still lacks where it lacks something (「A document
     that lacks a part」), its labels but its instruction and what it lacks on a secondary line under the title,
     each name and value, that wraps, and no action and no line under the title but these and what its translation

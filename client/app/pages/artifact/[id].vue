@@ -6,8 +6,9 @@
     <!-- Under a console that offers its title bar the console draws it; alone, the screen draws its own, holding its
          name and mark alone. Under either stands the screen's own row (docs/artifact.md, 「Where a person reads it」):
          the way back to where the reader came from at its left end, then the document's number and a page's kind; at its
-         right end all that acts on the document: the translation toggle, then the actions on it as one group. -->
-    <template #header>
+         right end all that acts on the document: the translation toggle, then the actions on it as one group. Under a
+         console that frames the screen in a panel of its own, neither the bar nor the row stands. -->
+    <template v-if="!framed" #header>
       <UDashboardNavbar v-if="!barOffered" :title="$t('artifact.title.screen')" icon="i-material-symbols-archive-outline" />
 
       <UDashboardToolbar :ui="{ left: 'min-w-0 flex-1', right: 'shrink-0' }" data-document-row>
@@ -130,6 +131,8 @@ import type { ArtifactAttachment, ArtifactDocument, ArtifactKind, ArtifactOffice
 const { t, te, locale, availableLocales } = useI18n();
 // Whether a console offers its title bar, under the key bmo-ui's bundle contract names.
 const barOffered = inject("bmo-console-title-bar", null) !== null;
+// Whether the console frames this screen in a panel whose head names it and opens it whole.
+const framed = inject("bmo-console-framed", null) !== null;
 const SIDES: SplitterItem[] = [
   { slot: "body", minSize: 40, defaultSize: 72 },
   { slot: "side", minSize: 16, defaultSize: 28 }
