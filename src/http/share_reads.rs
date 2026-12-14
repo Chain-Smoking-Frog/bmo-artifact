@@ -21,11 +21,12 @@ use crate::wire::{
   SharedDocumentQuery,
 };
 
-/// Every share read's path, as the manifest names them under `shareReads`, `GET /shares/{token}` and the stream of
-/// the document's changes among them,
-/// and the reading's attachment read and the player's script, which a hosted page asks for with no session.
-pub const SHARE_READS: [&str; 13] = [
+/// Every share read's path, as the manifest names them under `shareReads`, `GET /shares/{token}`, its pass and the
+/// stream of the document's changes among them, and the reading's attachment read and the player's script, which a
+/// hosted page asks for with no session.
+pub const SHARE_READS: [&str; 14] = [
   "/shares/{token}",
+  "/shares/{token}/pass",
   "/shares/{token}/document",
   "/shares/{token}/kind",
   "/shares/{token}/content",
@@ -40,14 +41,14 @@ pub const SHARE_READS: [&str; 13] = [
   "/player/{token}",
 ];
 
-// The document the call's token opens.
+// The document the call's token, or the pass in its place, opens.
 async fn opened(call: &mut Call) -> Result<i64, Refused> {
   let token = call.path_text("token").await?;
 
   shared_document(call.standing(), &token).await
 }
 
-const CODES: &[&str] = &["unauthorized", "bad-request", "not-found", "gone"];
+const CODES: &[&str] = &["unauthorized", "bad-request", "password-required", "not-found", "gone"];
 
 pub struct ReadSharedDocument;
 

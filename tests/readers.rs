@@ -141,6 +141,35 @@ async fn a_call_naming_no_owner_reads_what_a_live_link_opens_alone_and_files_and
 }
 
 #[tokio::test]
+async fn a_call_naming_no_owner_reads_nothing_a_link_with_a_password_opens() {
+  let service = service().await;
+  let shared = filed(&service, "Shared", ("owner-key", CALLER)).await;
+  let guarded = filed(&service, "Guarded", ("owner-key", CALLER)).await;
+
+  service.call(Method::POST, "/shares", Some(json!({ "documentId": shared }))).await;
+  service
+    .call(
+      Method::POST,
+      "/shares",
+      Some(json!({ "documentId": guarded, "password": "open-sesame" })),
+    )
+    .await;
+
+  assert_eq!(
+    ids(&service.call_naming_no_owner(Method::GET, "/documents", None).await.json()),
+    [shared]
+  );
+
+  for path in [format!("/documents/{guarded}"), format!("/documents/{guarded}/content")] {
+    assert_eq!(
+      service.call_naming_no_owner(Method::GET, &path, None).await.status,
+      StatusCode::NOT_FOUND,
+      "{path}"
+    );
+  }
+}
+
+#[tokio::test]
 async fn a_unit_files_and_owns_its_documents_and_reads_what_is_shared_with_a_unit_above_it() {
   let service = service().await;
   let part = ("owner-unit", "3");

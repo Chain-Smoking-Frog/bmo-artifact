@@ -324,3 +324,29 @@ async fn a_reading_carrying_its_issue_second_is_judged_by_its_link_never_by_its_
 
   assert_eq!(read(written).await, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn a_pass_to_a_link_with_a_password_plays_its_sounds_under_the_pass() {
+  let service = service().await;
+  let (id, sound) = filed(&service).await;
+  let token = service
+    .call(Method::POST, "/shares", Some(json!({ "documentId": id, "password": "open-sesame" })))
+    .await
+    .json()["token"]
+    .as_str()
+    .expect("a token")
+    .to_owned();
+  let read = |path: String| {
+    let service = &service;
+
+    async move { service.call_by(Some(CONSOLE_TOKEN), Method::GET, &path, None, &[]).await }
+  };
+  let pass = read(format!("/shares/{token}/pass?password=open-sesame")).await.json()["pass"]
+    .as_str()
+    .expect("a pass")
+    .to_owned();
+  let text = String::from_utf8(read(format!("/shares/{pass}/content")).await.bytes).expect("text");
+
+  assert!(text.contains(&format!(r#""play":"../../shares/{pass}/attachments/{sound}""#)), "{text}");
+  assert_eq!(read(format!("/shares/{pass}/attachments/{sound}")).await.status, StatusCode::OK);
+}

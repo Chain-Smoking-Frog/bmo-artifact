@@ -1,13 +1,14 @@
 //! The share links (`docs/api.md`, "Share links"): listed, made, read and taken away, the links whose time
 //! has passed swept on every read and every making, and what each link opened kept where it has ended.
 
-use axum::http::{Method, StatusCode};
+use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use schemars::generate::SchemaGenerator;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 
 use super::documents::document;
+use super::files::NO_STORE;
 use super::readers::Reader;
 use crate::Refusal;
 use crate::events::EventKind;
@@ -18,7 +19,9 @@ use crate::plumbing::openapi::{Operation, json_answer, json_body, query, text_pa
 use crate::relations;
 use crate::share_passes;
 use crate::store::{documents, page_limit, shares};
-use crate::wire::{Share, ShareInput, SharePage, SharePasswordInput, SharesQuery};
+use crate::wire::{
+  Share, ShareInput, SharePage, SharePass, SharePassQuery, SharePasswordInput, SharesQuery,
+};
 
 /// The links whose time has passed swept, each told as taken away.
 pub async fn sweep(standing: &Standing) -> Result<(), Refused> {
@@ -80,8 +83,42 @@ async fn no_live_link(db: &DatabaseConnection, token: &str) -> Result<Refused, R
 /// The document a live link opens, swept first; a token that names no live link answers what it opened where it
 /// has ended, and nothing at all where it never named one. A live link opens it where the account service answers
 /// that the link holds `viewer` on it (`docs/artifact.md`, "Links"), the relation written first where it is not yet.
-pub async fn shared_document(standing: &Standing, token: &str) -> Result<i64, Refused> {
-  Ok(shared_row(standing, token).await?.document_id)
+/// A link with a password opens it to a pass alone: its own token, or a pass that no longer holds, is refused
+/// `password-required`.
+pub async fn shared_document(standing: &Standing, presented: &str) -> Result<i64, Refused> {
+  let Some(pass) = standing.passes.opened(presented) else {
+    let link = shared_row(standing, presented).await?;
+
+    if link.password_hash.is_some() {
+      return Err(password_required());
+    }
+
+    return Ok(link.document_id);
+  };
+
+  sweep(standing).await?;
+
+  let link = shares::by_token(standing.db().await?, &pass.token)
+    .await?
+    .filter(|link| pass.holds(link, now_ms() / 1000))
+    .ok_or_else(password_required)?;
+
+  relations::settle(standing).await?;
+
+  if !links::holds(standing, &link.token, "viewer", link.document_id).await? {
+    return Err(Refusal::absent("no live share link has this token").into());
+  }
+
+  Ok(link.document_id)
+}
+
+/// What a share read asked with the token of a link with a password, or with a pass that no longer holds, answers.
+fn password_required() -> Refused {
+  Refused::new(
+    StatusCode::FORBIDDEN,
+    "password-required",
+    "this share link opens with its password; ask its pass first",
+  )
 }
 
 // The row of the live link a token names, which the account service answers holds `viewer` on its document.
@@ -102,8 +139,8 @@ async fn shared_row(standing: &Standing, token: &str) -> Result<shares::Link, Re
   Ok(link)
 }
 
-/// The live link a token names, as the API answers it, swept first; a token that names no live link answers as
-/// `shared_document` says.
+/// The live link a token names, as the API answers it, swept first, whether a password guards it or not; a token
+/// that names no live link answers as `shared_document` says.
 pub async fn shared_link(standing: &Standing, token: &str) -> Result<Share, Refused> {
   Ok(shared_row(standing, token).await?.wire(&standing.settings.share.address))
 }
@@ -348,3 +385,84 @@ impl Route for SetSharePassword {
 }
 
 crate::route!(SetSharePassword);
+
+pub struct OpenShare;
+
+impl Route for OpenShare {
+  const METHOD: Method = Method::GET;
+  const PATH: &'static str = "/shares/{token}/pass";
+  // A share read: the console relays a GET with no session, so the password travels in the query, which the
+  // service never logs.
+  const CONSOLE: ConsoleReach = ConsoleReach::Open;
+
+  async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
+    let token = call.path_text("token").await?;
+    let asked: SharePassQuery = call.query()?;
+    let standing = call.standing();
+    let link = shared_row(standing, &token).await?;
+    let Some(hash) = link.password_hash.clone() else {
+      return Err(Refused::bad("this share link has no password"));
+    };
+    let now = now_ms() / 1000;
+
+    if let Err(wait) = standing.attempts.begin(&link.token, now) {
+      let mut held = Refused::new(
+        StatusCode::TOO_MANY_REQUESTS,
+        "too-many-attempts",
+        format!("too many wrong passwords; try again in {wait} seconds"),
+      )
+      .into_response();
+
+      held.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from(wait));
+
+      return Ok(held);
+    }
+
+    if !share_passes::verify(asked.password, hash).await? {
+      return Err(Refused::new(
+        StatusCode::FORBIDDEN,
+        "wrong-password",
+        "the password is not this share link's",
+      ));
+    }
+
+    standing.attempts.right(&link.token);
+
+    let (pass, until) = standing
+      .passes
+      .issue(&link, now)
+      .ok_or_else(|| Refusal::failed("the pass was not signed"))?;
+    let mut answered = answer(
+      StatusCode::OK,
+      &SharePass {
+        pass,
+        expires_at: until * 1000,
+      },
+    );
+
+    answered.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static(NO_STORE));
+
+    Ok(answered)
+  }
+
+  fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
+    Operation {
+      id: "listSharesPassByToken",
+      tag: "shares",
+      summary: "A pass to the document a link with a password opens, for its password.",
+      parameters: [vec![token_parameter()], query::<SharePassQuery>(generator)].concat(),
+      body: None,
+      answers: vec![(200, json_answer::<SharePass>(generator))],
+      codes: &[
+        "unauthorized",
+        "bad-request",
+        "wrong-password",
+        "not-found",
+        "gone",
+        "too-many-attempts",
+      ],
+    }
+  }
+}
+
+crate::route!(OpenShare);

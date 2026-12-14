@@ -1677,6 +1677,24 @@
         ],
         "type": "object"
       },
+      "SharePass": {
+        "description": "A pass to the document a link with a password opens: it stands in the token's place in every share read.",
+        "properties": {
+          "expiresAt": {
+            "description": "Epoch milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "pass": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
       "SharePasswordInput": {
         "description": "A link's password set anew.",
         "properties": {
@@ -5288,6 +5306,7 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
+          "password-required",
           "not-found",
           "gone"
         ],
@@ -5414,6 +5433,7 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
+          "password-required",
           "not-found",
           "gone"
         ],
@@ -5511,6 +5531,7 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
+          "password-required",
           "not-found",
           "gone"
         ],
@@ -5566,6 +5587,7 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
+          "password-required",
           "not-found",
           "gone"
         ],
@@ -5631,6 +5653,7 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
+          "password-required",
           "not-found",
           "gone"
         ],
@@ -5728,8 +5751,63 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
+          "password-required",
           "not-found",
           "gone"
+        ],
+        "x-console": "open"
+      }
+    },
+    "/shares/{token}/pass": {
+      "get": {
+        "operationId": "listSharesPassByToken",
+        "parameters": [
+          {
+            "description": "The share link's token.",
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The link's password.",
+            "in": "query",
+            "name": "password",
+            "required": false,
+            "schema": {
+              "description": "The link's password.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharePass"
+                }
+              }
+            },
+            "description": "A pass to the document a link with a password opens, for its password."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "A pass to the document a link with a password opens, for its password.",
+        "tags": [
+          "shares"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "wrong-password",
+          "not-found",
+          "gone",
+          "too-many-attempts"
         ],
         "x-console": "open"
       }
@@ -5824,6 +5902,7 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
+          "password-required",
           "not-found",
           "gone"
         ],
@@ -5894,6 +5973,7 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
+          "password-required",
           "not-found",
           "gone"
         ],
@@ -5945,6 +6025,7 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
+          "password-required",
           "not-found",
           "gone"
         ],
@@ -5997,6 +6078,7 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
+          "password-required",
           "not-found",
           "gone"
         ],

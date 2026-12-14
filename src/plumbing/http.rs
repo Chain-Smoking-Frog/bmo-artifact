@@ -35,6 +35,7 @@ use crate::pool::Archive;
 use crate::reader::{ExplorerReader, PageReader};
 use crate::readings::ReadingKey;
 use crate::settings::Settings;
+use crate::share_passes::{Attempts, PassKey};
 use crate::signing::NoServiceToken;
 use crate::store::documents::settle;
 use crate::wire::OWNER_UNIT_HEADER;
@@ -243,6 +244,10 @@ pub struct Standing {
   pub player: Arc<Player>,
   /// The key reading tokens are signed with (`docs/artifact.md`, "Readings").
   pub readings: ReadingKey,
+  /// The key passes to links with a password are signed with (`docs/artifact.md`, "Share links").
+  pub passes: PassKey,
+  /// The tries at each link's password, kept for this process.
+  pub attempts: Arc<Attempts>,
   /// The office engine the settings name (`docs/artifact.md`, "Office files").
   pub office: Arc<Office>,
   // The server's stop, raised once when it is asked to end.
@@ -300,6 +305,7 @@ impl Standing {
     let previews = Arc::new(PreviewCache::new(settings.files.root.join("web-cache"), Arc::clone(&reader)));
     let player = Arc::new(Player::read(&settings.player.folder));
     let readings = ReadingKey::of(&settings.server.token)?;
+    let passes = PassKey::of(&settings.server.token)?;
     let office = Arc::new(Office::new(&settings)?);
     let accounts = match key {
       Some(key) => Accounts::of(&settings.accounts).with_key(key),
@@ -321,6 +327,8 @@ impl Standing {
       console,
       player,
       readings,
+      passes,
+      attempts: Arc::default(),
       office,
       stop: Arc::new(watch::channel(false).0),
       settled: Arc::default(),

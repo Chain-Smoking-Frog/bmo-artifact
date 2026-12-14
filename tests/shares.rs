@@ -8,6 +8,7 @@ use crate::support;
 use axum::http::{Method, StatusCode};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use bmo_artifact::share_passes::Attempts;
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::{Value, json};
 use support::service::{CONSOLE_TOKEN, SHARE_ADDRESS, Service};
@@ -240,6 +241,207 @@ async fn a_live_link_opens_its_one_document_through_the_share_reads_with_no_role
   }
 
   assert_eq!(read(format!("/shares/{}/document", "u".repeat(8))).await.status, StatusCode::NOT_FOUND);
+}
+
+// A share read as the console relays it: its own token, and no role and no owner key.
+async fn read_by_console(service: &Service, path: &str) -> support::service::Answered {
+  service.call_by(Some(CONSOLE_TOKEN), Method::GET, path, None, &[]).await
+}
+
+fn code_of(answered: &support::service::Answered) -> (StatusCode, Value) {
+  (answered.status, answered.json()["code"].clone())
+}
+
+// The pass `password` opens the link `token` names to, as the console asks it.
+async fn pass_for(service: &Service, token: &str, password: &str) -> String {
+  let asked = read_by_console(service, &format!("/shares/{token}/pass?password={password}")).await;
+
+  assert_eq!(asked.status, StatusCode::OK, "{}", asked.json());
+  asked.json()["pass"].as_str().expect("a pass").to_owned()
+}
+
+#[tokio::test]
+async fn a_link_with_a_password_opens_its_document_to_a_pass_alone_while_that_password_stands() {
+  let service = Service::new().await;
+  let id = filed(&service, "Guarded", "team-a").await;
+  let kept = attached(&service, id, "notes.txt", b"Kept words.").await;
+  let token = service
+    .call(Method::POST, "/shares", Some(json!({ "documentId": id, "password": "open-sesame" })))
+    .await
+    .json()["token"]
+    .as_str()
+    .expect("a token")
+    .to_owned();
+  let reads = [
+    "/document".to_owned(),
+    "/kind".to_owned(),
+    "/content".to_owned(),
+    "/picture".to_owned(),
+    "/attachments".to_owned(),
+    format!("/attachments/{kept}"),
+    "/references".to_owned(),
+    "/references/1".to_owned(),
+    "/references/1/image".to_owned(),
+  ];
+
+  // The token reads the link alone.
+  assert_eq!(
+    read_by_console(&service, &format!("/shares/{token}")).await.json()["password"],
+    json!(true)
+  );
+
+  for read in &reads {
+    assert_eq!(
+      code_of(&read_by_console(&service, &format!("/shares/{token}{read}")).await),
+      (StatusCode::FORBIDDEN, json!("password-required")),
+      "{read}"
+    );
+  }
+
+  assert_eq!(
+    service.opened_by(CONSOLE_TOKEN, &format!("/shares/{token}/events"), &[]).await.0,
+    StatusCode::FORBIDDEN
+  );
+  assert_eq!(
+    code_of(&read_by_console(&service, &format!("/shares/{token}/pass?password=not-it")).await),
+    (StatusCode::FORBIDDEN, json!("wrong-password"))
+  );
+
+  let asked = read_by_console(&service, &format!("/shares/{token}/pass?password=open-sesame")).await;
+
+  assert_eq!(asked.status, StatusCode::OK, "{}", asked.json());
+  assert_eq!(asked.header("cache-control"), "no-store");
+  assert!(asked.json()["expiresAt"].as_i64().is_some_and(|at| at > bmo_artifact::now_ms()));
+
+  let pass = asked.json()["pass"].as_str().expect("a pass").to_owned();
+
+  // The pass stands in the token's place in every share read.
+  let document = read_by_console(&service, &format!("/shares/{pass}/document")).await;
+
+  assert_eq!((document.status, document.json()["title"].clone()), (StatusCode::OK, json!("Guarded")));
+  assert_eq!(
+    read_by_console(&service, &format!("/shares/{pass}/kind")).await.json()["name"],
+    "record"
+  );
+  assert_eq!(read_by_console(&service, &format!("/shares/{pass}/content")).await.bytes, b"Words.");
+  assert_eq!(
+    read_by_console(&service, &format!("/shares/{pass}/attachments")).await.json()["items"][0]["id"]
+      .as_i64(),
+    Some(kept)
+  );
+  assert_eq!(
+    read_by_console(&service, &format!("/shares/{pass}/attachments/{kept}")).await.bytes,
+    b"Kept words."
+  );
+  assert_eq!(
+    read_by_console(&service, &format!("/shares/{pass}/references")).await.json()["items"],
+    json!([])
+  );
+  assert_eq!(
+    service.opened_by(CONSOLE_TOKEN, &format!("/shares/{pass}/events"), &[]).await.0,
+    StatusCode::OK
+  );
+
+  // A password changed, even within the same second, leaves the passes of the one before it.
+  let password = format!("/shares/{token}/password");
+
+  service.call(Method::PUT, &password, Some(json!({ "password": "other-words" }))).await;
+
+  assert_eq!(
+    code_of(&read_by_console(&service, &format!("/shares/{pass}/document")).await),
+    (StatusCode::FORBIDDEN, json!("password-required"))
+  );
+
+  let changed = pass_for(&service, &token, "other-words").await;
+
+  // A password taken off leaves its passes, and the token opens the document again.
+  service.call(Method::PUT, &password, Some(json!({ "password": null }))).await;
+
+  assert_eq!(
+    code_of(&read_by_console(&service, &format!("/shares/{changed}/document")).await),
+    (StatusCode::FORBIDDEN, json!("password-required"))
+  );
+  assert_eq!(
+    read_by_console(&service, &format!("/shares/{token}/document")).await.status,
+    StatusCode::OK
+  );
+  assert_eq!(
+    code_of(&read_by_console(&service, &format!("/shares/{token}/pass?password=other-words")).await),
+    (StatusCode::BAD_REQUEST, json!("bad-request"))
+  );
+
+  // A link ended leaves its passes asking for the password and its token gone.
+  service.call(Method::PUT, &password, Some(json!({ "password": "third-words" }))).await;
+
+  let last = pass_for(&service, &token, "third-words").await;
+
+  service.call(Method::DELETE, &format!("/shares/{token}"), None).await;
+
+  assert_eq!(
+    code_of(&read_by_console(&service, &format!("/shares/{last}/document")).await),
+    (StatusCode::FORBIDDEN, json!("password-required"))
+  );
+  assert_eq!(
+    code_of(&read_by_console(&service, &format!("/shares/{token}/document")).await),
+    (StatusCode::GONE, json!("gone"))
+  );
+}
+
+#[tokio::test]
+async fn five_wrong_passwords_in_a_row_hold_the_link_even_from_the_right_one() {
+  let service = Service::new().await;
+  let id = filed(&service, "Guarded", "team-a").await;
+  let token = service
+    .call(Method::POST, "/shares", Some(json!({ "documentId": id, "password": "open-sesame" })))
+    .await
+    .json()["token"]
+    .as_str()
+    .expect("a token")
+    .to_owned();
+
+  for _ in 0..5 {
+    assert_eq!(
+      code_of(&read_by_console(&service, &format!("/shares/{token}/pass?password=not-it")).await),
+      (StatusCode::FORBIDDEN, json!("wrong-password"))
+    );
+  }
+
+  let held = read_by_console(&service, &format!("/shares/{token}/pass?password=open-sesame")).await;
+
+  assert_eq!(code_of(&held), (StatusCode::TOO_MANY_REQUESTS, json!("too-many-attempts")));
+  assert!(held.header("retry-after").parse::<i64>().is_ok_and(|wait| (1..=30).contains(&wait)));
+}
+
+#[test]
+fn a_held_link_waits_thirty_seconds_doubled_with_each_wrong_password_to_fifteen_minutes_and_the_right_one_clears_it()
+ {
+  let attempts = Attempts::default();
+
+  for _ in 0..4 {
+    assert_eq!(attempts.begin("link", 0), Ok(()));
+  }
+
+  // The right password clears the count.
+  attempts.right("link");
+
+  for _ in 0..5 {
+    assert_eq!(attempts.begin("link", 0), Ok(()));
+  }
+
+  assert_eq!((attempts.begin("link", 0), attempts.begin("link", 29)), (Err(30), Err(1)));
+  assert_eq!(attempts.begin("other", 0), Ok(()));
+
+  let mut now = 30;
+
+  for wait in [60, 120, 240, 480, 900, 900] {
+    assert_eq!(attempts.begin("link", now), Ok(()));
+    assert_eq!(attempts.begin("link", now), Err(wait), "{now}");
+    now += wait;
+  }
+
+  attempts.right("link");
+
+  assert_eq!(attempts.begin("link", now), Ok(()));
 }
 
 #[tokio::test]

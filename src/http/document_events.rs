@@ -253,7 +253,7 @@ impl Route for FollowSharedDocument {
       .concat(),
       body: None,
       answers: vec![(200, Some(json!({ "text/event-stream": { "schema": { "type": "string" } } })))],
-      codes: &["unauthorized", "bad-request", "not-found", "gone"],
+      codes: &["unauthorized", "bad-request", "password-required", "not-found", "gone"],
     }
   }
 }

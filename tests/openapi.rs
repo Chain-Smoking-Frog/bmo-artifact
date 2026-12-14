@@ -77,6 +77,7 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
     "DELETE /shares/{token}",
     "PUT /shares/{token}/password",
     "GET /shares/{token}/head",
+    "GET /shares/{token}/pass",
     "GET /shares/{token}/document",
     "GET /shares/{token}/kind",
     "GET /shares/{token}/content",

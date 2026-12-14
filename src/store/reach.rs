@@ -80,12 +80,14 @@ impl Reader<'_> {
   }
 }
 
-// The condition a document's row, `d`, meets where a live share link opens it: one with no end, or whose end, in epoch
-// seconds, is still to come. A link whose time has passed is no live link, swept or not.
+// The condition a document's row, `d`, meets where a live share link with no password opens it: one with no end, or
+// whose end, in epoch seconds, is still to come. A link whose time has passed is no live link, swept or not, and a
+// link with a password opens nothing to a call naming no owner.
 const LINKED: &str = r#"EXISTS (SELECT 1 FROM "web_search_shares" l WHERE l."search_id" = d."id"
+  AND l."password_hash" IS NULL
   AND (l."expires_at" IS NULL OR l."expires_at" > FLOOR(EXTRACT(EPOCH FROM now()))::bigint))"#;
 
-/// Whether a live share link opens one document; none where the document does not stand or its row left no
+/// Whether a live share link with no password opens one document; none where the document does not stand or its row left no
 /// document.
 pub async fn linked(db: &impl ConnectionTrait, id: i64) -> Result<Option<bool>, Refusal> {
   let Some(row) = one(

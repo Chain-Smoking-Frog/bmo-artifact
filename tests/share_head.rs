@@ -13,7 +13,8 @@ use support::service::{CONSOLE_TOKEN, MODULE, SHARE_ADDRESS, STYLESHEET, Service
 const WORDS: &[u8] = br#"{
   "en": { "artifact": {
     "kind": { "search": "Research", "page": "Page" },
-    "preview": { "described": "{kind} - {description}", "locale": "en_US", "site_name": "Documents" }
+    "preview": { "described": "{kind} - {description}", "locale": "en_US", "site_name": "Documents",
+                 "protected_title": "A document with a password" }
   } },
   "ko": { "artifact": {
     "kind": { "search": "Research-ko", "page": "Page-ko" },
@@ -136,6 +137,37 @@ async fn a_page_drawn_whole_names_no_kind_and_a_document_with_no_picture_no_imag
   assert_eq!(read["description"], "Said of it");
   assert_eq!((read.get("kind"), read.get("image")), (None, None), "{read}");
   assert_eq!(read["type"], "article");
+}
+
+#[tokio::test]
+async fn a_link_with_a_password_reads_as_a_bare_card_naming_nothing_of_its_document() {
+  let service = built().await;
+  let id = filed(
+    &service,
+    json!({ "kind": "search", "title": "Secret plan", "body": "Words.", "description": "What it found",
+            "actorName": "tester", "labels": {} }),
+  )
+  .await;
+  let token = service
+    .call(Method::POST, "/shares", Some(json!({ "documentId": id, "password": "open-sesame" })))
+    .await
+    .json()["token"]
+    .as_str()
+    .expect("a token")
+    .to_owned();
+  let (status, read) = head(&service, &format!("/shares/{token}/head")).await;
+
+  assert_eq!(status, StatusCode::OK, "{read}");
+  assert_eq!(
+    read,
+    json!({
+      "title": "A document with a password",
+      "url": format!("{SHARE_ADDRESS}/{token}"),
+      "locale": "en_US",
+      "siteName": "Documents",
+      "type": "article"
+    })
+  );
 }
 
 #[tokio::test]

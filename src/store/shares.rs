@@ -221,13 +221,14 @@ pub async fn list(
   Ok((links, more))
 }
 
-/// Every live link, each the one of its document, as the rows stand at `now` in epoch seconds: those with no end and
-/// those whose end is still to come.
+/// Every live link with no password, each the one of its document, as the rows stand at `now` in epoch seconds:
+/// those with no end and those whose end is still to come.
 pub async fn live(db: &impl ConnectionTrait, now: i64) -> Result<Vec<Link>, Refusal> {
   all(
     db,
     &format!(
-      r#"SELECT {COLUMNS} FROM "web_search_shares" WHERE "expires_at" IS NULL OR "expires_at" > $1
+      r#"SELECT {COLUMNS} FROM "web_search_shares"
+          WHERE "password_hash" IS NULL AND ("expires_at" IS NULL OR "expires_at" > $1)
           ORDER BY "created_at", "share_token""#
     ),
     vec![now.into()],

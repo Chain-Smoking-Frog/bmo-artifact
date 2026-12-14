@@ -842,6 +842,23 @@ pub struct SharePasswordInput {
   pub password: Option<String>,
 }
 
+/// The password a pass to a link is asked with.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SharePassQuery {
+  /// The link's password.
+  pub password: String,
+}
+
+/// A pass to the document a link with a password opens: it stands in the token's place in every share read.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SharePass {
+  pub pass: String,
+  /// Epoch milliseconds.
+  pub expires_at: i64,
+}
+
 /// A document filed and a link to it opened in one call: what a document is handed to somebody as.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]

@@ -80,9 +80,10 @@ pub async fn token_holds(
   }
 }
 
-/// The documents whose live share link the account service answers holds `viewer` on them: the documents a call
-/// naming no owner reads, each judged by its own link's tuple and none taken from the row alone. A link the account
-/// service does not hold or has let end opens nothing; one that does not answer refuses the whole question.
+/// The documents whose live share link with no password the account service answers holds `viewer` on them: the
+/// documents a call naming no owner reads, each judged by its own link's tuple and none taken from the row alone. A
+/// link the account service does not hold or has let end opens nothing; one that does not answer refuses the whole
+/// question.
 pub async fn opened(standing: &Standing) -> Result<Vec<i64>, Refused> {
   let live = shares::live(standing.db().await?, chrono::Utc::now().timestamp()).await?;
   let mut documents = Vec::new();

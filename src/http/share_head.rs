@@ -53,6 +53,26 @@ impl Route for ReadShareHead {
     let link = shared_link(standing, &token).await?;
     let face = standing.face().ok_or_else(|| Refusal::absent("no console face stands"))?;
     let language = asked.language.as_deref();
+    let locale = word(face, language, "preview.locale").unwrap_or_default();
+    let site_name = word(face, language, "preview.site_name").unwrap_or_default();
+
+    // A link with a password reads as a bare card: nothing of the document, not even its title.
+    if link.password {
+      return Ok(answer(
+        StatusCode::OK,
+        &ShareHead {
+          title: word(face, language, "preview.protected_title").unwrap_or_default(),
+          description: None,
+          image: None,
+          url: link.url,
+          locale,
+          site_name,
+          r#type: PAGE_TYPE.into(),
+          kind: None,
+        },
+      ));
+    }
+
     let shown = document(standing, link.document_id).await?.document;
     // The kind's word leads the description where the page names the kind over the title, as it does for every
     // document but a page drawn whole.
@@ -72,8 +92,8 @@ impl Route for ReadShareHead {
         description,
         image: shown.has_picture.then(|| format!("/shares/{token}/picture")),
         url: link.url,
-        locale: word(face, language, "preview.locale").unwrap_or_default(),
-        site_name: word(face, language, "preview.site_name").unwrap_or_default(),
+        locale,
+        site_name,
         r#type: PAGE_TYPE.into(),
         kind,
       },
