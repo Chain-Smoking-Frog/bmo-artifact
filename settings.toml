@@ -49,5 +49,6 @@ data_root = "data"
 # reaches its pages at through the console at `address`, the address it calls this service back at at `callback`
 # (the server's own until another is named), its pinned container `image`, and the `pace` in milliseconds a change
 # made in an open file waits after each thing it shows; a deployment sets the first two, and no file opens in an
-# engine until it does.
+# engine until it does. `hosts` names the other WOPI hosts the engine reads files from, each as
+# `name = "address"`; none is listed until a deployment does.
 [office]

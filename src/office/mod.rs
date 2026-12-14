@@ -2,7 +2,7 @@
 //! and changed in place in the office engine, a Collabora Online server this service starts beside itself. The
 //! engine reads and writes the file over WOPI through this service's own routes, under a token that opens that one
 //! file, and a browser reaches the engine's pages through this service, under the path the settings' office address
-//! names.
+//! names. The other WOPI hosts the settings list share the engine and these pages.
 
 pub mod access;
 pub mod discovery;
@@ -51,6 +51,8 @@ pub struct Office {
   origin: String,
   /// The address the engine reaches this service at, with no closing slash.
   callback: String,
+  /// The other WOPI hosts' addresses, with no closing slash.
+  hosts: Vec<String>,
   /// The key the engine's tokens are signed with.
   pub key: AccessKey,
   client: reqwest::Client,
@@ -154,6 +156,7 @@ impl Office {
       root,
       origin,
       callback: callback(settings),
+      hosts: office.host_addresses().map(str::to_owned).collect(),
       key: AccessKey::of(&settings.server.token)?,
       // The engine's answers are handed on as they come, so none is asked for encoded: its encoded files do not
       // decode whole, and the console's relay asks for none either.
@@ -258,11 +261,21 @@ impl Office {
     format!("{}{}", self.callback, wopi_path(document, attachment))
   }
 
-  /// Whether a WOPI address the engine names is one of this service's.
-  pub fn owns_source(&self, source: &str) -> bool {
-    source
+  /// Whether a WOPI address names a file of one of the other hosts the settings list.
+  pub fn hosted_source(&self, source: &str) -> bool {
+    self
+      .hosts
+      .iter()
+      .any(|host| source.strip_prefix(host.as_str()).is_some_and(|rest| rest.starts_with("/wopi/")))
+  }
+
+  /// Whether a browser is let through to a WOPI address the engine names: one of this service's or a listed host's.
+  pub fn admits_source(&self, source: &str) -> bool {
+    let own = source
       .strip_prefix(&self.callback)
-      .is_some_and(|rest| rest.starts_with("/wopi/documents/"))
+      .is_some_and(|rest| rest.starts_with("/wopi/documents/"));
+
+    own || self.hosted_source(source)
   }
 
   /// The kept file one of this service's WOPI addresses names, by document and attachment.

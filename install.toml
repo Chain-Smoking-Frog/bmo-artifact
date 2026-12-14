@@ -53,7 +53,8 @@ default = "en"
 name = "bmo_artifact"
 
 # The release's settings.local.toml. The account service is bmo-web's server; a share link stands under the
-# console's public address, at the bundle's share page.
+# console's public address, at the bundle's share page. `[office]` stays the last table of the text: another
+# unit appends `hosts.<name>` to it with a `[[line]]`, which lands at the file's end.
 [[settings]]
 file = "env/artifact.toml"
 text = """

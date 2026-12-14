@@ -752,6 +752,49 @@
         ],
         "type": "object"
       },
+      "HostedOfficeOpening": {
+        "description": "A file of another WOPI host to open in the engine (`docs/api.md`, \"Office files\").",
+        "properties": {
+          "language": {
+            "description": "The language the engine's own words are shown in, as a language code such as `en` or `ko`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The file's name, whose extension says which of the engine's pages opens it.",
+            "type": "string"
+          },
+          "source": {
+            "description": "The file's WOPI address at a host `office.hosts` names.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "name"
+        ],
+        "type": "object"
+      },
+      "HostedOfficePage": {
+        "description": "The engine's page for another host's file, which a browser posts that host's token to.",
+        "properties": {
+          "action": {
+            "description": "The engine's page for the file, its WOPI address and the language on it.",
+            "type": "string"
+          },
+          "edits": {
+            "description": "Whether the engine changes files of this extension; else it shows them alone.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action",
+          "edits"
+        ],
+        "type": "object"
+      },
       "Import": {
         "description": "One import.",
         "properties": {
@@ -4348,6 +4391,47 @@
         ],
         "x-codes": [
           "unauthorized",
+          "forbidden"
+        ],
+        "x-console": "screen"
+      }
+    },
+    "/office/hosted": {
+      "post": {
+        "operationId": "openOfficeHosted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostedOfficeOpening"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostedOfficePage"
+                }
+              }
+            },
+            "description": "The office engine's page for a file of another WOPI host the settings list, which holds the file's access and token itself."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The office engine's page for a file of another WOPI host the settings list, which holds the file's access and token itself.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "not-ready",
           "forbidden"
         ],
         "x-console": "screen"

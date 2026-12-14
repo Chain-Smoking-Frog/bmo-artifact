@@ -575,6 +575,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/office/hosted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The office engine's page for a file of another WOPI host the settings list, which holds the file's access and token itself. */
+        post: operations["openOfficeHosted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/org-units/{unit}": {
         parameters: {
             query?: never;
@@ -1329,6 +1346,22 @@ export interface components {
             /** @description Why the service is not ready; null when it is. */
             reason: string | null;
             version: string;
+        };
+        /** @description A file of another WOPI host to open in the engine (`docs/api.md`, "Office files"). */
+        HostedOfficeOpening: {
+            /** @description The language the engine's own words are shown in, as a language code such as `en` or `ko`. */
+            language?: string | null;
+            /** @description The file's name, whose extension says which of the engine's pages opens it. */
+            name: string;
+            /** @description The file's WOPI address at a host `office.hosts` names. */
+            source: string;
+        };
+        /** @description The engine's page for another host's file, which a browser posts that host's token to. */
+        HostedOfficePage: {
+            /** @description The engine's page for the file, its WOPI address and the language on it. */
+            action: string;
+            /** @description Whether the engine changes files of this extension; else it shows them alone. */
+            edits: boolean;
         };
         /** @description One import. */
         Import: {
@@ -2943,6 +2976,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfficeFormats"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    openOfficeHosted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostedOfficeOpening"];
+            };
+        };
+        responses: {
+            /** @description The office engine's page for a file of another WOPI host the settings list, which holds the file's access and token itself. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedOfficePage"];
                 };
             };
             default: components["responses"]["Error"];

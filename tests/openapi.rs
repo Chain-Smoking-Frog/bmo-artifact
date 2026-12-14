@@ -102,6 +102,7 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
     "POST /project-source/resolve",
     "GET /project-source/read",
     "GET /office/formats",
+    "POST /office/hosted",
     "POST /documents/{documentId}/attachments/{attachmentId}/office",
     "POST /documents/{documentId}/attachments/{attachmentId}/office/edits",
     "GET /office/editor/{rest}",
@@ -139,6 +140,7 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
     reach("/documents/{documentId}/attachments/{attachmentId}/office/edits", "post"),
     "closed"
   );
+  assert_eq!(reach("/office/hosted", "post"), "screen");
   assert_eq!(reach("/storage-places", "get"), "screen");
   assert_eq!(reach("/storage/{link}", "put"), "screen");
   assert_eq!(document["info"]["version"], env!("CARGO_PKG_VERSION"));

@@ -581,6 +581,29 @@ pub struct OfficeSession {
   pub editable: bool,
 }
 
+/// A file of another WOPI host to open in the engine (`docs/api.md`, "Office files").
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct HostedOfficeOpening {
+  /// The file's WOPI address at a host `office.hosts` names.
+  pub source: String,
+  /// The file's name, whose extension says which of the engine's pages opens it.
+  pub name: String,
+  /// The language the engine's own words are shown in, as a language code such as `en` or `ko`.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub language: Option<String>,
+}
+
+/// The engine's page for another host's file, which a browser posts that host's token to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct HostedOfficePage {
+  /// The engine's page for the file, its WOPI address and the language on it.
+  pub action: String,
+  /// Whether the engine changes files of this extension; else it shows them alone.
+  pub edits: bool,
+}
+
 /// The token an office engine's call for a file carries in its query.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct OfficeAccessQuery {

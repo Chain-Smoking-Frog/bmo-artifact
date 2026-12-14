@@ -1,7 +1,7 @@
 //! How the office engine is started (`docs/artifact.md`, "Office files"): its pinned container on the host's
 //! network, listening on the loopback address at the port the settings' engine address names, answering under the
 //! path the settings' office address names, framed only by that address's origin, and reading files only from this
-//! service.
+//! service and the other hosts the settings list.
 
 use url::Url;
 
@@ -32,7 +32,7 @@ pub fn arguments(settings: &Settings) -> Result<Vec<String>, String> {
   let terminated = public.scheme() == "https";
   let callback = super::callback(settings);
 
-  Ok(vec![
+  let mut arguments: Vec<String> = vec![
     "run".into(),
     "--rm".into(),
     "--name".into(),
@@ -41,6 +41,13 @@ pub fn arguments(settings: &Settings) -> Result<Vec<String>, String> {
     "host".into(),
     "--env".into(),
     format!("aliasgroup1={callback}"),
+  ];
+
+  for (group, host) in (2..).zip(office.host_addresses()) {
+    arguments.extend(["--env".into(), format!("aliasgroup{group}={host}")]);
+  }
+
+  arguments.extend([
     office.image.clone(),
     format!("--port={port}"),
     "--o:net.proto=IPv4".into(),
@@ -52,5 +59,7 @@ pub fn arguments(settings: &Settings) -> Result<Vec<String>, String> {
     format!("--o:ssl.termination={terminated}"),
     "--o:welcome.enable=false".into(),
     "--o:admin_console.enable=false".into(),
-  ])
+  ]);
+
+  Ok(arguments)
 }

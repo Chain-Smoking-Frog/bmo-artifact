@@ -364,6 +364,7 @@ bytes on the WOPI routes, which stand outside the bearer and read a token of the
 |---|---|---|
 | `GET /office/formats` | nothing | 200, `edit` and `view`, the extensions the engine edits and those it only shows; both empty where no engine stands or it does not answer |
 | `POST /documents/{documentId}/attachments/{attachmentId}/office` | `name?`, the name the engine shows beside the reader's changes, the reader's own full name or login at the account service where none is given; `language?`, the language of the engine's words | 200, `action`, the engine's page for the file, `accessToken` and `accessTokenTtl`, the moment it ends in epoch milliseconds, which a form posts to `action`, and `editable` |
+| `POST /office/hosted` | `source`, a file's WOPI address at a host `office.hosts` names; `name`, the file's name; `language?` | 200, `action`, the engine's page for that file, and `edits`, whether the engine changes its extension |
 | `GET`, `POST /office/editor/{rest}` | the engine's own path and query | the engine's answer, relayed as it comes; a socket asked for is relayed frame by frame |
 | `GET /wopi/documents/{documentId}/attachments/{attachmentId}` | query `access_token` | 200, the file's WOPI CheckFileInfo |
 | `GET /wopi/documents/{documentId}/attachments/{attachmentId}/contents` | query `access_token` | 200, the bytes, under `X-WOPI-ItemVersion` |
@@ -373,6 +374,11 @@ bytes on the WOPI routes, which stand outside the bearer and read a token of the
 - **A session** is answered for a file whose extension the engine names, to a reader the document reaches;
   `editable` is true for a reader who reaches it wholly and the engine edits the extension. A file the engine
   does not read is `bad-request`; where no engine is set, `not-ready`.
+- **Another WOPI host's file** is opened by that host, which the settings list under `office.hosts`: it keeps
+  the file's access, issues its own token and answers the engine's WOPI calls at `<host>/wopi/…`. `POST
+  /office/hosted` asks no document's access and answers the engine's page alone, to which the host's token is
+  posted. A source outside the listed hosts, or a name whose extension the engine does not read, is
+  `bad-request`; where no engine is set, `not-ready`.
 - **The token** names the document, the file, the reader and whether it writes, signed with a key drawn from the
   service's token, so it outlives a restart. A WOPI call whose token does not open, has ended or names another
   file is 401 `unauthorized`; a save under a token that does not write, or by a reader who no longer reaches the
@@ -396,9 +402,9 @@ bytes on the WOPI routes, which stand outside the bearer and read a token of the
 - **A window open on a file** is a socket relayed to the engine for it, or an edit route at work on it; while one
   stands, `PUT` on the attachment is refused 409 `conflict`, so no bytes land under the engine's copy.
 - **The editor relay** lets through only the engine's editor files, and the socket and files of a file whose WOPI
-  address is this service's own: named in the path, or as the one `WOPISrc` of the query of the engine's first
-  socket (`cool/ws`) and its clipboard (`cool/clipboard`); every other path is `not-found`. A call the engine
-  does not answer is 502 `upstream-failed`.
+  address is this service's own or a listed host's: named in the path, or as the one `WOPISrc` of the query of
+  the engine's first socket (`cool/ws`) and its clipboard (`cool/clipboard`); every other path is `not-found`. A
+  call the engine does not answer is 502 `upstream-failed`.
 
 ## References
 
@@ -810,9 +816,9 @@ person runs.
   listen address read as the loopback one; `consoleToken`, the console's token; and `token`, the service's.
 - **`bmo-artifact office-engine [--dry-run]`** runs the office engine the settings' `office` table names in its
   container in place of itself, on the host's network, answering on the loopback address under the path of
-  `office.address` and calling back `office.callback`, until it is stopped; `--dry-run` prints the docker
-  command and runs nothing (「Office files」). Settings naming neither an engine nor an address run none: it says so
-  and ends with success, so its unit stands stopped until they are set.
+  `office.address`, calling back `office.callback` and `office.hosts`, until it is stopped; `--dry-run` prints
+  the docker command and runs nothing (「Office files」). Settings naming neither an engine nor an address run
+  none: it says so and ends with success, so its unit stands stopped until they are set.
 - **`bmo-artifact mcp [--address <url>]`** serves the harness tools (「The harness plugin」).
 - **`bmo-artifact html-read <file> [--pictures <dir>] [--stem <name>] [--from <line>]`** reads an HTML file
   for its words in order, cut at the answer ceiling (docs/artifact.md, 「An HTML page」). The page it names and
@@ -1065,8 +1071,8 @@ flowchart TD
 - **The routes the screens use** are the reads of documents, their content, pictures, attachments,
   references, kinds and label values, one document's event stream, the keeping of a read and the documents most read, the reading, making and ending of share links, the reading, granting,
   changing and taking back of member shares, and the reading of the owner's company's units and the reading, granting
-  and taking back of unit shares, and the office formats, a file's office session and the engine's relayed
-  pages; the share reads and the share head are reached as well. Past the
+  and taking back of unit shares, and the office formats, a file's office session, the engine's page for
+  another host's file and the engine's relayed pages; the share reads and the share head are reached as well. Past the
   face's guard, each route reads for the reader 「Readers」 states. The face's guard holds the console's calls to them; the service's token
   reaches them too. Every other route refuses the console's token 403 `forbidden`.
 
@@ -1198,6 +1204,7 @@ data root's `env/artifact.toml` (「The tool a tool host places」).
 | `office` | `address` | the address a browser reaches the engine's pages at, the console's public address with the path the console relays this service's `/office/editor` under; the engine is started to answer under its path; with an engine named and no address here, the server does not start |
 | `office` | `callback` | the address the engine reaches the WOPI routes at; the server's own where none is named |
 | `office` | `image` | the engine's container image, pinned by its digest; the one the service was checked against where none is named |
+| `office` | `hosts` | the other WOPI hosts the engine reads files from (「Office files」), each a name with the address the engine reaches it at; none where none is listed; read by the engine as it starts |
 | `office` | `pace` | how long, in milliseconds, the edit route waits after each change it shows, so a window open on the file watches them land; 150 where none is named |
 | `wording` | `file` | the document wording file; the English default in `lang/` where none is named |
 | `receiver` | `address` | the receiver's base address, asked whose account a call acts as and which folders are that account's own (「The artifact verb」); none where none is named, and then the environment names the receiver, or its `env/receiver.env` under the data root does, and where none of these name one the service answers whether the account holds `admin` on `platform:root` (`GET /ground`, 「The ground」), and any other account is refused `ground-unknown` |

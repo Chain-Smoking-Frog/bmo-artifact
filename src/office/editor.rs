@@ -1,6 +1,6 @@
 //! The engine's pages relayed to a browser: its editor's files, the form a page is opened with and the socket a
-//! document is worked over. Only the editor and the sockets of this service's own files are let through, never the
-//! engine's administration or another host's files.
+//! document is worked over. Only the editor and the sockets of this service's own files and a listed host's are let
+//! through, never the engine's administration or another host's files.
 
 use std::future::Future;
 
@@ -41,8 +41,8 @@ const DROPPED: [HeaderName; 5] = [
 ];
 
 /// Whether a path under the editor's prefix, with its query, is one a browser is let through to: the editor's own
-/// files, and a socket, a clipboard or a file of a document whose WOPI address is this service's, named in the path
-/// or in the query's `WOPISrc`.
+/// files, and a socket, a clipboard or a file of a document whose WOPI address is this service's or a listed
+/// host's, named in the path or in the query's `WOPISrc`.
 pub fn admitted(office: &Office, rest: &str, query: Option<&str>) -> bool {
   let segments: Vec<&str> = rest.split('/').collect();
 
@@ -58,7 +58,7 @@ pub fn admitted(office: &Office, rest: &str, query: Option<&str>) -> bool {
     return !tail.is_empty() && !tail.iter().any(|segment| segment.eq_ignore_ascii_case("admin"));
   }
 
-  named_source(&segments, query).is_some_and(|source| office.owns_source(&source))
+  named_source(&segments, query).is_some_and(|source| office.admits_source(&source))
 }
 
 /// The kept file a browser's socket works over, where the path is the socket of one of this service's files.

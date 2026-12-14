@@ -743,8 +743,10 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
   to the document, the file's name and its download.
 - **The engine stands behind the service:** a browser reaches the engine's pages and the socket a file is worked
   over only through the service, as the console relays the service, and only the editor's own files and a file
-  of this service pass; the engine's administration does not. The engine fetches and saves the bytes on the
-  service's own address, under the token alone.
+  of this service or of a listed host pass; the engine's administration does not. The engine fetches and saves the
+  bytes on the service's own address, under the token alone.
+- **The engine serves other WOPI hosts:** the settings list each by name and address, and the service answers the
+  engine's page for a listed host's file, whose access, token and bytes stay with that host.
 - **An agent changes it the way a second person would:** its changes go through the engine as one more window on
   the file, at a cursor named for it, paced so each lands in sight, so a reader with the file open watches the
   cells, the words and the slides change as they are made, and the engine saves them as it saves a person's.

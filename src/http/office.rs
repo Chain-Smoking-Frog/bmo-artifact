@@ -1,6 +1,6 @@
 //! Office files (`docs/api.md`, "Office files"): which kept files the office engine opens, a file opened in it for
-//! a reader, the engine's pages relayed to the browser, and the engine's own WOPI calls for a file's facts and its
-//! bytes, under the token it was opened with.
+//! a reader, the engine's page for another host's file, the engine's pages relayed to the browser, and the engine's
+//! own WOPI calls for a file's facts and its bytes, under the token it was opened with.
 
 use axum::extract::FromRequestParts;
 use axum::extract::ws::WebSocketUpgrade;
@@ -27,7 +27,8 @@ use crate::plumbing::openapi::{
 use crate::readings::now_seconds;
 use crate::store::attachments;
 use crate::wire::{
-  OfficeAccessQuery, OfficeEdited, OfficeEdits, OfficeFileInfo, OfficeFormats, OfficeOpening, OfficeSession,
+  HostedOfficeOpening, HostedOfficePage, OfficeAccessQuery, OfficeEdited, OfficeEdits, OfficeFileInfo,
+  OfficeFormats, OfficeOpening, OfficeSession,
 };
 
 /// The header the engine hands back, on a save, the moment it was told the file was last written.
@@ -185,6 +186,52 @@ impl Route for OpenOffice {
 }
 
 crate::route!(OpenOffice);
+
+pub struct OpenHostedOffice;
+
+impl Route for OpenHostedOffice {
+  const METHOD: Method = Method::POST;
+  const PATH: &'static str = "/office/hosted";
+  const CONSOLE: ConsoleReach = ConsoleReach::Screen;
+  const READS: bool = true;
+
+  async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
+    let opening: HostedOfficeOpening = call.json().await?;
+    let office = engine(call.standing())?;
+
+    if !office.hosted_source(&opening.source) {
+      return Err(Refused::bad("the source is no WOPI address of a host office.hosts names"));
+    }
+
+    let discovery = office.discovery().await;
+    let actions = discovery
+      .actions(&opening.name)
+      .ok_or_else(|| Refused::bad(format!("{} is no file the office engine opens", opening.name)))?;
+
+    Ok(answer(
+      StatusCode::OK,
+      &HostedOfficePage {
+        action: action(actions.page().unwrap_or_default(), &opening.source, opening.language.as_deref()),
+        edits: actions.edit.is_some(),
+      },
+    ))
+  }
+
+  fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
+    Operation {
+      id: "openOfficeHosted",
+      tag: "office",
+      summary: "The office engine's page for a file of another WOPI host the settings list, which holds the \
+        file's access and token itself.",
+      parameters: Vec::new(),
+      body: json_body::<HostedOfficeOpening>(generator),
+      answers: vec![(200, json_answer::<HostedOfficePage>(generator))],
+      codes: &["unauthorized", "bad-request", "not-ready"],
+    }
+  }
+}
+
+crate::route!(OpenHostedOffice);
 
 /// The engine's pages and sockets relayed to a browser.
 async fn editor(call: Call) -> Result<Response, Refused> {

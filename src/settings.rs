@@ -1,7 +1,7 @@
 //! The settings: `settings.toml`, overridden by `settings.local.toml` and then by the environment
 //! (`docs/api.md`, "Settings").
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
@@ -74,6 +74,9 @@ pub struct Office {
   /// word typed, a place found, so a person watching the file sees it made.
   #[serde(default = "Office::default_pace")]
   pub pace: u64,
+  /// The other WOPI hosts the engine reads files from, each by name with the address the engine reaches it at.
+  #[serde(default)]
+  pub hosts: BTreeMap<String, String>,
 }
 
 /// The office engine's image the service was checked against.
@@ -91,6 +94,15 @@ impl Office {
   fn default_pace() -> u64 {
     OFFICE_PACE
   }
+
+  /// The other WOPI hosts' addresses, with no closing slash; a name with an empty one names none.
+  pub fn host_addresses(&self) -> impl Iterator<Item = &str> {
+    self
+      .hosts
+      .values()
+      .map(|address| address.trim().trim_end_matches('/'))
+      .filter(|address| !address.is_empty())
+  }
 }
 
 impl Default for Office {
@@ -101,6 +113,7 @@ impl Default for Office {
       callback: String::new(),
       image: Self::default_image(),
       pace: Self::default_pace(),
+      hosts: BTreeMap::new(),
     }
   }
 }
