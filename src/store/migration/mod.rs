@@ -9,6 +9,7 @@ use sea_orm_migration::sea_orm::{
 pub mod m20261124_000002_baseline;
 pub mod m20261201_000001_owner_units;
 pub mod m20261208_000001_relation_writes;
+pub mod m20261215_000001_inline_picture;
 
 /// The table the migrator keeps its record in.
 pub const MIGRATIONS_TABLE: &str = "seaql_migrations";
@@ -42,6 +43,7 @@ impl MigratorTrait for Migrator {
       Box::new(m20261124_000002_baseline::Migration),
       Box::new(m20261201_000001_owner_units::Migration),
       Box::new(m20261208_000001_relation_writes::Migration),
+      Box::new(m20261215_000001_inline_picture::Migration),
     ]
   }
 }

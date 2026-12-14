@@ -6,6 +6,7 @@
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use sea_orm::{ConnectionTrait, DatabaseConnection, TransactionTrait};
 
+use super::cover::cover_card;
 use super::editing;
 use super::page_reading::{
   PICTURE_STEM, collapsed, cut_description, markdown_description, page_description, read_html,
@@ -24,7 +25,8 @@ pub const MARKDOWN_FILE: &str = "document.md";
 pub const PAGE_FILE: &str = "page.html";
 
 /// What a document's file and body come to once its input is read: its title, its description, the words
-/// its body is searched by, the file's text and name, and the pages it refers to.
+/// its body is searched by, the file's text and name, the pages it refers to, and whether it writes a cover picture
+/// inside itself.
 struct Written {
   title: String,
   description: Option<String>,
@@ -32,6 +34,7 @@ struct Written {
   file: String,
   file_name: &'static str,
   references: Vec<(String, Option<String>)>,
+  inline_picture: bool,
 }
 
 fn kind_of(name: &str) -> Result<&'static dyn Kind, Refusal> {
@@ -63,6 +66,7 @@ fn page(title: Option<&str>, html: &str) -> Result<Written, Refusal> {
     file: html.to_owned(),
     file_name: PAGE_FILE,
     references: Vec::new(),
+    inline_picture: reading.pictures.iter().any(|picture| cover_card(&picture.bytes).is_some()),
   })
 }
 
@@ -83,6 +87,7 @@ fn markdown(title: &str, body: &str) -> Result<Written, Refusal> {
     file: body.to_owned(),
     file_name: MARKDOWN_FILE,
     references: links_of(body),
+    inline_picture: false,
   })
 }
 
@@ -121,9 +126,11 @@ async fn write_file(at: &Located, written: &Written) -> Result<(), Refusal> {
   at.place.write(&at.at, written.file.as_bytes().to_vec()).await
 }
 
-// The body as the document's one finding, and its references beside it.
+// The body as the document's one finding, its references beside it, and whether it writes its own cover.
 async fn write_body<C: ConnectionTrait>(db: &C, id: i64, written: &Written) -> Result<(), Refusal> {
   let finding = documents::set_body(db, id, &written.words).await?;
+
+  documents::set_inline_picture(db, id, written.inline_picture).await?;
 
   for (url, title) in &written.references {
     references::insert(db, id, finding, url, title.as_deref()).await?;

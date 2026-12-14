@@ -54,7 +54,7 @@ pub async fn settle<C: ConnectionTrait>(
 // Whether the document `d` keeps a picture: what its `hasPicture` says and the list's `picture` holds it to.
 macro_rules! keeps_picture {
   () => {
-    r#"EXISTS (SELECT 1 FROM "archive_attachments" a WHERE a."search_id" = d."id" AND a."media" = 'image')"#
+    r#"(d."inline_picture" OR EXISTS (SELECT 1 FROM "archive_attachments" a WHERE a."search_id" = d."id" AND a."media" = 'image'))"#
   };
 }
 
@@ -65,7 +65,7 @@ pub(super) const COLUMNS: &str = concat!(
   COALESCE(d."actor_name", d."author", '') AS "actor_name", d."owner", d."owner_unit", d."labels"::text AS "labels", d."description",
   (SELECT COUNT(*) FROM "archive_attachments" a WHERE a."search_id" = d."id") AS "attachment_count", "#,
   keeps_picture!(),
-  r#" AS "has_picture",
+  r#" AS "has_picture", d."inline_picture",
   d."started_at" * 1000 AS "created_at", COALESCE(d."changed_at", d."started_at" * 1000) AS "changed_at",
   d."document", d."storage"::text AS "storage", d."company""#
 );
@@ -84,6 +84,8 @@ pub struct Row {
   pub storage: Option<serde_json::Value>,
   /// The company its owner stood in as it was filed.
   pub company: Option<i64>,
+  /// Whether it is a page that writes a cover picture inside itself.
+  pub inline_picture: bool,
 }
 
 pub(super) fn row_of(row: &QueryResult) -> Result<Row, Refusal> {
@@ -114,6 +116,7 @@ pub(super) fn row_of(row: &QueryResult) -> Result<Row, Refusal> {
       .try_get::<Option<String>>("", "storage")?
       .and_then(|storage| serde_json::from_str(&storage).ok()),
     company: row.try_get("", "company")?,
+    inline_picture: row.try_get("", "inline_picture")?,
   })
 }
 
@@ -402,6 +405,17 @@ pub async fn set_file<C: ConnectionTrait>(db: &C, id: i64, file: &str) -> Result
     db,
     r#"UPDATE "searches" SET "document" = $1, "documented" = 1 WHERE "id" = $2"#,
     vec![file.into(), id.into()],
+  )
+  .await
+  .map(drop)
+}
+
+/// Whether the document writes a cover picture inside its page, set as its body is.
+pub async fn set_inline_picture<C: ConnectionTrait>(db: &C, id: i64, held: bool) -> Result<(), Refusal> {
+  run(
+    db,
+    r#"UPDATE "searches" SET "inline_picture" = $1 WHERE "id" = $2"#,
+    vec![held.into(), id.into()],
   )
   .await
   .map(drop)

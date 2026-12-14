@@ -14,7 +14,7 @@ use super::files::{
 };
 use super::readers::{Reader, kept, reached};
 use crate::Refusal;
-use crate::documents::cover::{cover_card, cover_file};
+use crate::documents::cover::{cover_card, cover_file, inline_cover};
 use crate::documents::filing;
 use crate::events::EventKind;
 use crate::helpers::picture as pictures;
@@ -353,7 +353,9 @@ pub async fn picture(
   none_match: Option<&str>,
 ) -> Result<Response, Refused> {
   let row = document(standing, id).await?;
-  let body = match (kinds::kind(Some(&row.document.kind)).hosted(), &row.file) {
+  let hosted = kinds::kind(Some(&row.document.kind)).hosted();
+  let inline = hosted && row.inline_picture;
+  let body = match (hosted, &row.file) {
     (false, Some(path)) => match locate(standing, &row, path) {
       Ok(at) => at.whole().await.ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned()),
       Err(_) => None,
@@ -361,7 +363,11 @@ pub async fn picture(
     _ => None,
   };
   let none = || Refused::from(Refusal::absent(format!("document {id} has no picture")));
-  let path = cover_file(standing.db().await?, id, body.as_deref()).await?.ok_or_else(none)?;
+  // A page's own file is the source of a picture written inside it.
+  let path = match &row.file {
+    Some(file) if inline => file.clone(),
+    _ => cover_file(standing.db().await?, id, body.as_deref()).await?.ok_or_else(none)?,
+  };
   let at = locate(standing, &row, &path).map_err(|_| none())?;
   let step = width.map(pictures::drawn_step);
   let written = at.exists().await.map_err(Refused::from)?.ok_or_else(none)?;
@@ -377,7 +383,11 @@ pub async fn picture(
     None => {
       let bytes = at.whole().await.map_err(|_| none())?;
       let made = tokio::task::spawn_blocking(move || {
-        let card = cover_card(&bytes)?;
+        let card = if inline {
+          inline_cover(&String::from_utf8_lossy(&bytes))?
+        } else {
+          cover_card(&bytes)?
+        };
 
         Some(match step.and_then(|step| pictures::drawn(&card, step)) {
           Some((copy, media_type)) => (copy, media_type, true),

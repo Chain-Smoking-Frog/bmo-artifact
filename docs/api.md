@@ -184,7 +184,7 @@ lives」).
 | `labels` | the caller's metadata |
 | `description` | what it reads as before it is opened: the one the filer gave, else a page's declared description, else the opening prose of its body as plain words; cut at 160 characters; null where it has none |
 | `attachmentCount` | how many files it keeps |
-| `hasPicture` | whether it keeps a picture, so `GET /documents/{documentId}/picture` has a cover to send |
+| `hasPicture` | whether it keeps a picture, kept beside it or, for a page, written inside it as data, so `GET /documents/{documentId}/picture` has a cover to send |
 | `createdAt`, `changedAt` | when it was filed and last rewritten |
 | `permission` | for a reader that reads the document alone, through a share or a share link, the permission it reads it under, `read` (「Readers」); absent where the reader reaches it wholly, and in every event |
 

@@ -3,6 +3,7 @@
 
 use bmo_artifact::store::migration::m20261201_000001_owner_units::NAME as OWNER_UNITS;
 use bmo_artifact::store::migration::m20261208_000001_relation_writes::NAME as RELATION_WRITES;
+use bmo_artifact::store::migration::m20261215_000001_inline_picture::NAME as INLINE_PICTURE;
 use bmo_artifact::store::migration::{BASELINE, BEFORE, MIGRATIONS_TABLE};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
@@ -13,9 +14,10 @@ const SCHEMA: &str = include_str!("../src/store/migration/baseline.sql");
 const AFTER: &[&str] = &[
   include_str!("../src/store/migration/owner_units.sql"),
   include_str!("../src/store/migration/relation_writes.sql"),
+  include_str!("../src/store/migration/inline_picture.sql"),
 ];
 /// Every migration's name, in its order.
-const RECORDED: [&str; 3] = [BASELINE, OWNER_UNITS, RELATION_WRITES];
+const RECORDED: [&str; 4] = [BASELINE, OWNER_UNITS, RELATION_WRITES, INLINE_PICTURE];
 
 // Every column and index of the store but the record's, in one line.
 fn shape_sql() -> String {

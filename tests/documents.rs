@@ -209,6 +209,68 @@ async fn a_page_is_filed_as_its_html_and_goes_out_as_a_hosted_page() {
 }
 
 #[tokio::test]
+async fn a_picture_a_page_writes_inside_it_as_data_is_its_cover() {
+  let service = Service::new().await;
+  let page = |image: &str| format!("<!doctype html><title>Slides</title><h1>Slides</h1>{image}");
+  let drawn = format!("<img alt=\"slide\" src=\"data:image/png;base64,{}\">", STANDARD.encode(png()));
+  let id = service
+    .call(
+      Method::POST,
+      "/documents",
+      Some(
+        json!({ "kind": "page", "title": "", "html": page(&drawn), "actorName": "tester", "labels": {} }),
+      ),
+    )
+    .await
+    .json()["id"]
+    .as_i64()
+    .expect("an id");
+  let has_picture = || async {
+    service.call(Method::GET, &format!("/documents/{id}"), None).await.json()["hasPicture"].clone()
+  };
+  let cover = format!("/documents/{id}/picture");
+
+  assert_eq!(has_picture().await, true);
+
+  let listed = service.call(Method::GET, "/documents?picture=true", None).await.json();
+
+  assert_eq!(
+    (listed["items"][0]["id"].as_i64(), listed["items"][0]["hasPicture"].as_bool()),
+    (Some(id), Some(true))
+  );
+
+  for path in [cover.clone(), format!("{cover}?width=64")] {
+    let answered = service.call(Method::GET, &path, None).await;
+
+    assert_eq!(answered.status, StatusCode::OK, "{path}");
+    assert!(answered.header("content-type").starts_with("image/"), "{path}");
+  }
+
+  let rewritten = service
+    .call(
+      Method::PATCH,
+      &format!("/documents/{id}"),
+      Some(json!({ "html": page("<p>none</p>"), "labels": {} })),
+    )
+    .await;
+
+  assert_eq!(rewritten.status, StatusCode::OK, "{}", rewritten.json());
+  assert_eq!(has_picture().await, false);
+  assert_eq!(service.call(Method::GET, &cover, None).await.status, StatusCode::NOT_FOUND);
+
+  let edited = service
+    .call(
+      Method::POST,
+      &format!("/documents/{id}/edits"),
+      Some(json!({ "edits": [{ "op": "replace", "find": "<p>none</p>", "with": drawn }] })),
+    )
+    .await;
+
+  assert_eq!(edited.status, StatusCode::OK, "{}", edited.json());
+  assert_eq!(has_picture().await, true);
+}
+
+#[tokio::test]
 async fn a_rewrite_keeps_the_number_and_reads_the_references_again() {
   let service = Service::new().await;
   let id = service

@@ -82,7 +82,7 @@ settings; no other unit reads or writes the database, and no other unit writes a
 
 | Table | One row per | What it holds |
 |---|---|---|
-| `searches` | document | its kind, title, scope, actor, owning account or owning unit, labels, description, its file's path, the company and the place it was filed under, and its times |
+| `searches` | document | its kind, title, scope, actor, owning account or owning unit, labels, description, its file's path, the company and the place it was filed under, whether a page writes a cover picture inside itself, and its times |
 | `search_findings` | piece of a document's body | the body's words the search reads; a document filed here keeps its body as one piece |
 | `search_sources` | reference | the page's address and title, and the piece of the body that refers to it |
 | `archive_attachments` | kept file | what it is read as, its type, size, name, role, path and when it was kept |
@@ -491,6 +491,8 @@ place.
 
 - **Filing it:** the page is filed as its HTML, untouched. A page carries what it draws inside itself or
   over https, so it takes no body; files may still be attached beside it.
+- **A page's cover** is the first picture written inside it as data that can be drawn as a card; a page with none
+  takes the first picture kept beside it. A picture over the web is not a cover.
 - **A page's sounds play in the design's player, where the page writes them.** A sound the page keeps beside
   it is attached to its document, and the page refers to it by the name it is kept under, as an `audio`
   element whose address is `attachment:` and the name, percent-encoded where the name needs it:

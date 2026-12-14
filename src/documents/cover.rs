@@ -1,6 +1,7 @@
 //! A document's cover picture (`docs/api.md`, "Documents"): the first picture its body draws by a kept
 //! file's name (`docs/artifact.md`, "Attachments"), else the first picture it keeps, drawn as a link's
-//! preview card shows it.
+//! preview card shows it. A page's cover is the first picture written inside it as data that can be drawn
+//! (`docs/artifact.md`, "An HTML page"), else the first it keeps.
 
 use percent_encoding::percent_decode_str;
 use pulldown_cmark::{Event, Parser, Tag};
@@ -8,6 +9,7 @@ use sea_orm::ConnectionTrait;
 use url::Url;
 
 use super::ground::card_picture;
+use super::page_reading::{PICTURE_STEM, read_html};
 use crate::Refusal;
 use crate::store::attachments;
 
@@ -73,6 +75,14 @@ pub async fn cover_file<C: ConnectionTrait>(
   }
 
   Ok(attachments::first_of_kind(db, document_id, "image").await?.map(|kept| kept.path))
+}
+
+/// The card of the first picture a page writes inside itself as data that can be drawn; none where it writes none.
+pub fn inline_cover(html: &str) -> Option<Vec<u8>> {
+  read_html(html, PICTURE_STEM)
+    .pictures
+    .iter()
+    .find_map(|picture| cover_card(&picture.bytes))
 }
 
 /// The cover drawn as a preview card shows it: upright, inside its edge, laid on white, as JPEG. None where
