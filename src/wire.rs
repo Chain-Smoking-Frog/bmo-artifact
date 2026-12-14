@@ -757,6 +757,8 @@ pub struct Share {
   pub created_at: i64,
   /// Epoch milliseconds; null for a link with no end.
   pub expires_at: Option<i64>,
+  /// Whether a password guards what it opens.
+  pub password: bool,
 }
 
 /// What a live link reads as before it is opened (`docs/api.md`, "Share links"): the values a console writes
@@ -826,6 +828,18 @@ pub struct ShareInput {
   /// When it stops opening, in epoch milliseconds; none for a link with no end.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub expires_at: Option<i64>,
+  /// The password that guards what the link opens, 4 to 128 characters; none for a link with no password. A link
+  /// that already stands keeps the password it has.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub password: Option<String>,
+}
+
+/// A link's password set anew.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SharePasswordInput {
+  /// The password, 4 to 128 characters; null takes the link's password off.
+  pub password: Option<String>,
 }
 
 /// A document filed and a link to it opened in one call: what a document is handed to somebody as.

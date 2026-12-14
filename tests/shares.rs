@@ -8,6 +8,7 @@ use crate::support;
 use axum::http::{Method, StatusCode};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::{Value, json};
 use support::service::{CONSOLE_TOKEN, SHARE_ADDRESS, Service};
 
@@ -65,6 +66,94 @@ async fn a_link_is_made_once_answered_again_read_listed_and_ended() {
     StatusCode::NOT_FOUND
   );
   assert_eq!(service.event_kinds().await, ["document.created", "share.created", "share.deleted"]);
+}
+
+// The password hash and the second it was set, as the row of the link one token names keeps them.
+async fn kept_password(service: &Service, token: &str) -> (Option<String>, Option<i64>) {
+  let row = service
+    .scratch
+    .db()
+    .query_one(Statement::from_sql_and_values(
+      DbBackend::Postgres,
+      r#"SELECT "password_hash", "password_set_at" FROM "web_search_shares" WHERE "share_token" = $1"#,
+      vec![token.into()],
+    ))
+    .await
+    .expect("the row reads")
+    .expect("the link's row");
+
+  (
+    row.try_get("", "password_hash").expect("a hash or none"),
+    row.try_get("", "password_set_at").expect("a second or none"),
+  )
+}
+
+#[tokio::test]
+async fn a_password_guards_a_new_link_is_kept_as_its_hash_and_is_changed_and_taken_off() {
+  let service = Service::new().await;
+  let id = filed(&service, "Guarded", "team-a").await;
+  let other = filed(&service, "Other", "team-a").await;
+
+  for password in ["abc", &"x".repeat(129)] {
+    let refused = service
+      .call(Method::POST, "/shares", Some(json!({ "documentId": other, "password": password })))
+      .await;
+
+    assert_eq!(
+      (refused.status, refused.json()["code"].clone()),
+      (StatusCode::BAD_REQUEST, json!("bad-request"))
+    );
+  }
+
+  let made = service
+    .call(Method::POST, "/shares", Some(json!({ "documentId": id, "password": "open sesame" })))
+    .await;
+
+  assert_eq!((made.status, made.json()["password"].clone()), (StatusCode::CREATED, json!(true)));
+
+  let token = made.json()["token"].as_str().expect("a token").to_owned();
+  let (hash, set_at) = kept_password(&service, &token).await;
+  let hash = hash.expect("a hash");
+
+  assert!(hash.starts_with("$argon2id$") && !hash.contains("open sesame"), "{hash}");
+  assert!(set_at.is_some());
+
+  // The link that already stands keeps the password it has.
+  let again = service
+    .call(Method::POST, "/shares", Some(json!({ "documentId": id, "password": "other words" })))
+    .await;
+
+  assert_eq!((again.status, again.json()["password"].clone()), (StatusCode::OK, json!(true)));
+  assert_eq!(kept_password(&service, &token).await.0.as_deref(), Some(hash.as_str()));
+
+  let password = format!("/shares/{token}/password");
+  let changed = service.call(Method::PUT, &password, Some(json!({ "password": "other words" }))).await;
+
+  assert_eq!((changed.status, changed.json()["password"].clone()), (StatusCode::OK, json!(true)));
+
+  let (changed_hash, _) = kept_password(&service, &token).await;
+
+  assert!(changed_hash.is_some_and(|changed| changed != hash && !changed.contains("other words")));
+  assert_eq!(
+    service.call(Method::PUT, &password, Some(json!({ "password": "abc" }))).await.status,
+    StatusCode::BAD_REQUEST
+  );
+
+  let taken_off = service.call(Method::PUT, &password, Some(json!({ "password": null }))).await;
+
+  assert_eq!((taken_off.status, taken_off.json()["password"].clone()), (StatusCode::OK, json!(false)));
+  assert_eq!(kept_password(&service, &token).await, (None, None));
+  assert_eq!(
+    service
+      .call(
+        Method::PUT,
+        &format!("/shares/{}/password", "t".repeat(32)),
+        Some(json!({ "password": null }))
+      )
+      .await
+      .status,
+    StatusCode::NOT_FOUND
+  );
 }
 
 async fn attached(service: &Service, id: i64, name: &str, bytes: &[u8]) -> i64 {

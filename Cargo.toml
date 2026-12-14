@@ -26,6 +26,8 @@ test = false
 [dependencies]
 # A kept AVIF picture's container.
 avif-parse = "2.1.0"
+# A share link's password, kept as its argon2id hash.
+argon2 = "0.5.3"
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 # The console admitted under a key, which the console face asks through a trait of this kind.
 async-trait = "0.1.92"

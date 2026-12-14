@@ -27,6 +27,10 @@ pub struct Link {
   pub created_at: i64,
   /// Epoch seconds; none for a link with no end.
   pub expires_at: Option<i64>,
+  /// The argon2id hash of the link's password, in its PHC string; none for a link with no password.
+  pub password_hash: Option<String>,
+  /// Epoch seconds the password was set; none for a link with no password.
+  pub password_set_at: Option<i64>,
 }
 
 impl Link {
@@ -38,6 +42,7 @@ impl Link {
       url: format!("{}/{}", address.trim_end_matches('/'), self.token),
       created_at: self.created_at * 1000,
       expires_at: self.expires_at.map(|at| at * 1000),
+      password: self.password_hash.is_some(),
     }
   }
 }
@@ -79,7 +84,8 @@ pub fn is_share_token(token: &str) -> bool {
     && token.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
 }
 
-const COLUMNS: &str = r#""share_token", "search_id", "created_at", "expires_at""#;
+const COLUMNS: &str =
+  r#""share_token", "search_id", "created_at", "expires_at", "password_hash", "password_set_at""#;
 
 fn link_of(row: &QueryResult) -> Result<Link, Refusal> {
   Ok(Link {
@@ -87,6 +93,8 @@ fn link_of(row: &QueryResult) -> Result<Link, Refusal> {
     document_id: row.try_get("", "search_id")?,
     created_at: row.try_get("", "created_at")?,
     expires_at: row.try_get("", "expires_at")?,
+    password_hash: row.try_get("", "password_hash")?,
+    password_set_at: row.try_get("", "password_set_at")?,
   })
 }
 
@@ -261,24 +269,37 @@ pub async fn by_token(db: &impl ConnectionTrait, token: &str) -> Result<Option<L
 }
 
 /// A link written for a document that has none, made at `now` and ending at `expires_at`, both epoch
-/// seconds: the link, none where one already stands. The looking and the writing are one statement, so two
-/// askings at once cannot both find the document free.
+/// seconds, guarded by the password `password_hash` was made from where one is given: the link, none where one
+/// already stands. The looking and the writing are one statement, so two askings at once cannot both find the
+/// document free.
 pub async fn create(
   db: &impl ConnectionTrait,
   document_id: i64,
   created_by: &str,
   now: i64,
   expires_at: Option<i64>,
+  password_hash: Option<String>,
 ) -> Result<Option<Link>, Refusal> {
+  let password_set_at = password_hash.as_ref().map(|_| now);
+
   // A token that meets one already kept is drawn again; a document that already has its link gets none.
   for _ in 0..8 {
     let written = one(
       db,
       &format!(
-        r#"INSERT INTO "web_search_shares" ("share_token", "search_id", "created_by", "created_at", "expires_at")
-           VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING {COLUMNS}"#
+        r#"INSERT INTO "web_search_shares"
+             ("share_token", "search_id", "created_by", "created_at", "expires_at", "password_hash", "password_set_at")
+           VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING RETURNING {COLUMNS}"#
       ),
-      vec![share_token().into(), document_id.into(), created_by.into(), now.into(), expires_at.into()],
+      vec![
+        share_token().into(),
+        document_id.into(),
+        created_by.into(),
+        now.into(),
+        expires_at.into(),
+        password_hash.clone().into(),
+        password_set_at.into(),
+      ],
     )
     .await?;
 
@@ -299,6 +320,31 @@ pub async fn create(
   }
 
   Err(Refusal::failed("no share token could be drawn that was not already kept".to_owned()))
+}
+
+/// The password of the link one token names set to the one `password_hash` was made from at `now`, in epoch
+/// seconds, or taken off where none is given, the hash and the second it was set written or cleared together:
+/// the link as it now stands, none where the token names none.
+pub async fn set_password(
+  db: &impl ConnectionTrait,
+  token: &str,
+  password_hash: Option<String>,
+  now: i64,
+) -> Result<Option<Link>, Refusal> {
+  let password_set_at = password_hash.as_ref().map(|_| now);
+
+  one(
+    db,
+    &format!(
+      r#"UPDATE "web_search_shares" SET "password_hash" = $2, "password_set_at" = $3
+          WHERE "share_token" = $1 RETURNING {COLUMNS}"#
+    ),
+    vec![token.into(), password_hash.into(), password_set_at.into()],
+  )
+  .await?
+  .as_ref()
+  .map(link_of)
+  .transpose()
 }
 
 /// The link one token names taken away: whether there was one to take.

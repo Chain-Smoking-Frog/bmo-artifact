@@ -756,7 +756,7 @@ export interface paths {
         /** Share links, by document. */
         get: operations["listShares"];
         put?: never;
-        /** Make a share link that ends at a time, or never; the standing link is answered when one is open. */
+        /** Make a share link that ends at a time, or never, and guard it with a password where one is given; the standing link is answered when one is open. */
         post: operations["createShares"];
         delete?: never;
         options?: never;
@@ -894,6 +894,23 @@ export interface paths {
         /** The kind of the document a live link opens. */
         get: operations["listSharesKindByToken"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shares/{token}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set, change or take off the password that guards a share link. */
+        put: operations["setSharesPasswordByToken"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1657,6 +1674,8 @@ export interface components {
              * @description Epoch milliseconds; null for a link with no end.
              */
             expiresAt: number | null;
+            /** @description Whether a password guards what it opens. */
+            password: boolean;
             token: string;
             /** @description The share address, a `/` and the token. */
             url: string;
@@ -1695,11 +1714,21 @@ export interface components {
              * @description When it stops opening, in epoch milliseconds; none for a link with no end.
              */
             expiresAt?: number | null;
+            /**
+             * @description The password that guards what the link opens, 4 to 128 characters; none for a link with no password. A link
+             *     that already stands keeps the password it has.
+             */
+            password?: string | null;
         };
         /** @description A page of live links, oldest first. */
         SharePage: {
             items: components["schemas"]["Share"][];
             more: boolean;
+        };
+        /** @description A link's password set anew. */
+        SharePasswordInput: {
+            /** @description The password, 4 to 128 characters; null takes the link's password off. */
+            password: string | null;
         };
         /** @description What a resolve asks. */
         SourceResolving: {
@@ -3330,7 +3359,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Make a share link that ends at a time, or never; the standing link is answered when one is open. */
+            /** @description Make a share link that ends at a time, or never, and guard it with a password where one is given; the standing link is answered when one is open. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3339,7 +3368,7 @@ export interface operations {
                     "application/json": components["schemas"]["Share"];
                 };
             };
-            /** @description Make a share link that ends at a time, or never; the standing link is answered when one is open. */
+            /** @description Make a share link that ends at a time, or never, and guard it with a password where one is given; the standing link is answered when one is open. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -3628,6 +3657,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentKind"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setSharesPasswordByToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The share link's token. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharePasswordInput"];
+            };
+        };
+        responses: {
+            /** @description Set, change or take off the password that guards a share link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Share"];
                 };
             };
             default: components["responses"]["Error"];

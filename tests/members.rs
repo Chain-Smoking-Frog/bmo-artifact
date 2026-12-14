@@ -205,6 +205,11 @@ async fn a_member_shares_nothing_on() {
     (Method::DELETE, format!("{members}/{MEMBER}"), None),
     (Method::POST, "/shares".to_owned(), Some(json!({ "documentId": id }))),
     (Method::DELETE, format!("/shares/{token}"), None),
+    (
+      Method::PUT,
+      format!("/shares/{token}/password"),
+      Some(json!({ "password": "open sesame" })),
+    ),
   ] {
     let (status, refused) = read_as(&service, "member", MEMBER, method.clone(), &path, body).await;
 
@@ -218,8 +223,8 @@ async fn a_member_shares_nothing_on() {
   // Nothing the member asked for changed: the share and the link stand as they were.
   assert_eq!(member_reads(&service, MEMBER, &format!("/documents/{id}")).await.0, StatusCode::OK);
   assert_eq!(
-    service.call(Method::GET, &format!("/shares/{token}"), None).await.status,
-    StatusCode::OK
+    service.call(Method::GET, &format!("/shares/{token}"), None).await.json()["password"],
+    json!(false)
   );
 }
 

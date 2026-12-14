@@ -41,7 +41,7 @@ impl Route for PublishDocument {
 
     // A link with no end: it names the document, so whoever holds it reads the body the document stands with,
     // whenever they open it and however often the document is rewritten.
-    let link = match shares::create(db, id, "", now_ms() / 1000, None).await? {
+    let link = match shares::create(db, id, "", now_ms() / 1000, None, None).await? {
       Some(made) => made,
       None => shares::of_document(db, id)
         .await?

@@ -274,6 +274,7 @@ pub async fn artifact_doc(
       .share(&ShareInput {
         document_id: id,
         expires_at: None,
+        password: None,
       })
       .await
       .map_err(refused)?;

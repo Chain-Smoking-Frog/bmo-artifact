@@ -27,6 +27,7 @@ pub mod reader;
 pub mod readings;
 pub mod relations;
 pub mod settings;
+pub mod share_passes;
 pub mod signing;
 pub mod store;
 pub mod wire;

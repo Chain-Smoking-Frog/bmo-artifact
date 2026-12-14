@@ -16,8 +16,9 @@ use crate::now_ms;
 use crate::plumbing::http::{Call, ConsoleReach, Refused, Route, Standing, answer};
 use crate::plumbing::openapi::{Operation, json_answer, json_body, query, text_parameter};
 use crate::relations;
+use crate::share_passes;
 use crate::store::{documents, page_limit, shares};
-use crate::wire::{Share, ShareInput, SharePage, SharesQuery};
+use crate::wire::{Share, ShareInput, SharePage, SharePasswordInput, SharesQuery};
 
 /// The links whose time has passed swept, each told as taken away.
 pub async fn sweep(standing: &Standing) -> Result<(), Refused> {
@@ -40,6 +41,19 @@ async fn scope_of(standing: &Standing, document_id: i64) -> Result<Option<String
       .await?
       .and_then(|row| row.document.scope),
   )
+}
+
+/// The hash a password asked for a link is kept as; one that is not 4 to 128 characters refused `bad-request`.
+async fn password_hash(password: Option<String>) -> Result<Option<String>, Refused> {
+  let Some(password) = password else {
+    return Ok(None);
+  };
+
+  if !share_passes::fits(&password) {
+    return Err(Refused::bad("password is 4 to 128 characters"));
+  }
+
+  Ok(Some(share_passes::hash(password).await?))
 }
 
 /// The path parameter a share link's token is named by.
@@ -157,6 +171,10 @@ impl Route for MakeShare {
       return Err(Refused::bad("expiresAt is a time still to come"));
     }
 
+    if asked.password.as_deref().is_some_and(|password| !share_passes::fits(password)) {
+      return Err(Refused::bad("password is 4 to 128 characters"));
+    }
+
     reader.keeps(standing, asked.document_id).await?;
 
     let scope = document(standing, asked.document_id).await?.document.scope;
@@ -167,8 +185,13 @@ impl Route for MakeShare {
     let address = &standing.settings.share.address;
     // A link ends at the second its time falls in, never before it.
     let expires_at = asked.expires_at.map(|at| (at + 999).div_euclid(1000));
+    // The live link that already stands keeps the password it has, so a password is hashed for a new one alone.
+    let hash = match shares::of_document(db, asked.document_id).await? {
+      Some(_) => None,
+      None => password_hash(asked.password).await?,
+    };
 
-    match shares::create(db, asked.document_id, "", now / 1000, expires_at).await? {
+    match shares::create(db, asked.document_id, "", now / 1000, expires_at, hash).await? {
       Some(made) => {
         // The link's own relation is written as the link is made.
         relations::settle(standing).await?;
@@ -193,7 +216,7 @@ impl Route for MakeShare {
     Operation {
       id: "createShares",
       tag: "shares",
-      summary: "Make a share link that ends at a time, or never; the standing link is answered when one is open.",
+      summary: "Make a share link that ends at a time, or never, and guard it with a password where one is given; the standing link is answered when one is open.",
       parameters: Vec::new(),
       body: json_body::<ShareInput>(generator),
       answers: vec![(201, json_answer::<Share>(generator)), (200, json_answer::<Share>(generator))],
@@ -280,3 +303,48 @@ impl Route for EndShare {
 }
 
 crate::route!(EndShare);
+
+pub struct SetSharePassword;
+
+impl Route for SetSharePassword {
+  const METHOD: Method = Method::PUT;
+  const PATH: &'static str = "/shares/{token}/password";
+  const CONSOLE: ConsoleReach = ConsoleReach::Screen;
+
+  async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
+    let reader = Reader::of(&call)?;
+    let token = call.path_text("token").await?;
+    let asked: SharePasswordInput = call.json().await?;
+    let standing = call.standing();
+
+    sweep(standing).await?;
+
+    let db = standing.db().await?;
+    let link = shares::by_token(db, &token)
+      .await?
+      .ok_or_else(|| Refusal::absent("no live share link has this token"))?;
+
+    reader.keeps(standing, link.document_id).await?;
+
+    let hash = password_hash(asked.password).await?;
+    let set = shares::set_password(db, &token, hash, now_ms() / 1000)
+      .await?
+      .ok_or_else(|| Refusal::absent("no live share link has this token"))?;
+
+    Ok(answer(StatusCode::OK, &set.wire(&standing.settings.share.address)))
+  }
+
+  fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
+    Operation {
+      id: "setSharesPasswordByToken",
+      tag: "shares",
+      summary: "Set, change or take off the password that guards a share link.",
+      parameters: vec![token_parameter()],
+      body: json_body::<SharePasswordInput>(generator),
+      answers: vec![(200, json_answer::<Share>(generator))],
+      codes: &["unauthorized", "bad-request", "forbidden", "not-found", "upstream-failed"],
+    }
+  }
+}
+
+crate::route!(SetSharePassword);

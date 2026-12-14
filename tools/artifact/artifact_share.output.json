@@ -20,6 +20,10 @@
             "null"
           ]
         },
+        "password": {
+          "description": "Whether a password guards what it opens.",
+          "type": "boolean"
+        },
         "token": {
           "type": "string"
         },
@@ -33,7 +37,8 @@
         "documentId",
         "url",
         "createdAt",
-        "expiresAt"
+        "expiresAt",
+        "password"
       ],
       "type": "object"
     }

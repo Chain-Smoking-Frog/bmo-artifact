@@ -1554,6 +1554,10 @@
               "null"
             ]
           },
+          "password": {
+            "description": "Whether a password guards what it opens.",
+            "type": "boolean"
+          },
           "token": {
             "type": "string"
           },
@@ -1567,7 +1571,8 @@
           "documentId",
           "url",
           "createdAt",
-          "expiresAt"
+          "expiresAt",
+          "password"
         ],
         "type": "object"
       },
@@ -1639,6 +1644,13 @@
               "integer",
               "null"
             ]
+          },
+          "password": {
+            "description": "The password that guards what the link opens, 4 to 128 characters; none for a link with no password. A link\nthat already stands keeps the password it has.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1662,6 +1674,22 @@
         "required": [
           "items",
           "more"
+        ],
+        "type": "object"
+      },
+      "SharePasswordInput": {
+        "description": "A link's password set anew.",
+        "properties": {
+          "password": {
+            "description": "The password, 4 to 128 characters; null takes the link's password off.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "password"
         ],
         "type": "object"
       },
@@ -5092,7 +5120,7 @@
                 }
               }
             },
-            "description": "Make a share link that ends at a time, or never; the standing link is answered when one is open."
+            "description": "Make a share link that ends at a time, or never, and guard it with a password where one is given; the standing link is answered when one is open."
           },
           "201": {
             "content": {
@@ -5102,13 +5130,13 @@
                 }
               }
             },
-            "description": "Make a share link that ends at a time, or never; the standing link is answered when one is open."
+            "description": "Make a share link that ends at a time, or never, and guard it with a password where one is given; the standing link is answered when one is open."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Make a share link that ends at a time, or never; the standing link is answered when one is open.",
+        "summary": "Make a share link that ends at a time, or never, and guard it with a password where one is given; the standing link is answered when one is open.",
         "tags": [
           "shares"
         ],
@@ -5704,6 +5732,59 @@
           "gone"
         ],
         "x-console": "open"
+      }
+    },
+    "/shares/{token}/password": {
+      "put": {
+        "operationId": "setSharesPasswordByToken",
+        "parameters": [
+          {
+            "description": "The share link's token.",
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharePasswordInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Share"
+                }
+              }
+            },
+            "description": "Set, change or take off the password that guards a share link."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Set, change or take off the password that guards a share link.",
+        "tags": [
+          "shares"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "forbidden",
+          "not-found",
+          "upstream-failed"
+        ],
+        "x-console": "screen"
       }
     },
     "/shares/{token}/picture": {
@@ -6861,6 +6942,13 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "password": {
+            "description": "The password that guards what the link opens, 4 to 128 characters; none for a link with no password. A link\nthat already stands keeps the password it has.",
+            "type": [
+              "string",
               "null"
             ]
           }

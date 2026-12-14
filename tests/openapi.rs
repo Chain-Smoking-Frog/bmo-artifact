@@ -75,6 +75,7 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
     "POST /publications",
     "GET /shares/{token}",
     "DELETE /shares/{token}",
+    "PUT /shares/{token}/password",
     "GET /shares/{token}/head",
     "GET /shares/{token}/document",
     "GET /shares/{token}/kind",
@@ -122,6 +123,7 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
   assert_eq!(reach("/shares/{token}", "get"), "open");
   assert_eq!(reach("/shares/{token}/head", "get"), "open");
   assert_eq!(reach("/shares/{token}", "delete"), "screen");
+  assert_eq!(reach("/shares/{token}/password", "put"), "screen");
   assert_eq!(reach("/documents/{documentId}/members", "post"), "screen");
   assert_eq!(reach("/documents/{documentId}/units", "post"), "screen");
 

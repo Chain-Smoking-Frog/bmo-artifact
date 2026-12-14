@@ -12,6 +12,13 @@
         "integer",
         "null"
       ]
+    },
+    "password": {
+      "description": "The password that guards what the link opens, 4 to 128 characters; none for a link with no password. A link\nthat already stands keeps the password it has.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [
