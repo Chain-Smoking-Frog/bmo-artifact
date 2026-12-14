@@ -161,6 +161,54 @@ async fn a_document_is_filed_its_link_printed_and_a_rewrite_keeps_the_link() {
   );
 }
 
+// Whether a password guards the link of document `id`.
+async fn guarded(service: &Service, id: i64) -> Value {
+  let links: Value = service.call(Method::GET, &format!("/shares?documentId={id}"), None).await.json();
+
+  links["items"][0]["password"].clone()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_password_read_from_a_file_guards_the_link_and_a_rewrite_takes_it_off() {
+  let service = Service::new().await;
+  let address = service.listening().await;
+  let root = tempfile::tempdir().expect("a folder");
+  let body = file(&root, "note.md", "# Words\n\nThe first words.\n");
+  let secret = file(&root, "secret.txt", "open sesame\n");
+  let filed = run(&address, &["--title", "A note", "--body", &body, "--password-file", &secret]).await;
+
+  assert!(filed.ok, "{}", filed.err);
+
+  let id = number(&filed);
+  let link = filed.out.lines().nth(1).expect("the link").to_owned();
+  let token = link.rsplit('/').next().expect("a token");
+
+  assert_eq!(guarded(&service, id).await, json!(true));
+  assert_eq!(
+    service
+      .call(Method::GET, &format!("/shares/{token}/pass?password=open%20sesame"), None)
+      .await
+      .status,
+    axum::http::StatusCode::OK,
+    "the password is the file's first line, its line end left off"
+  );
+
+  let id_word = id.to_string();
+  let both = run(
+    &address,
+    &["--replace", &id_word, "--body", &body, "--password-file", &secret, "--no-password"],
+  )
+  .await;
+
+  assert!(!both.ok, "{}", both.out);
+
+  let opened = run(&address, &["--replace", &id_word, "--body", &body, "--no-password"]).await;
+
+  assert!(opened.ok, "{}", opened.err);
+  assert_eq!(opened.out.lines().nth(1), Some(link.as_str()));
+  assert_eq!(guarded(&service, id).await, json!(false));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_supervisor_of_an_account_files_as_its_user_and_rewrites_only_what_it_owns() {
   let service = Service::new().await;

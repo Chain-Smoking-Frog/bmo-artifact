@@ -138,6 +138,16 @@ pub struct TokenInput {
   pub token: String,
 }
 
+/// One share link's password set anew, by the link's token.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SharePasswordToolInput {
+  pub token: String,
+  /// The password, 4 to 128 characters; null or none takes the link's password off.
+  #[serde(default)]
+  pub password: Option<String>,
+}
+
 /// Nothing: the route answered 204.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Nothing {}
@@ -472,6 +482,19 @@ fn unshare() -> ArtifactTool {
 }
 
 crate::tool!(unshare);
+
+fn share_password() -> ArtifactTool {
+  ArtifactTool::new(
+    "artifact_share_password",
+    "Set, change or take off the password a share link opens with.",
+    "PUT /shares/{token}/password",
+    |client, input: SharePasswordToolInput| async move {
+      Ok::<Share, ToolFailure>(client.set_share_password(&input.token, input.password.as_deref()).await?)
+    },
+  )
+}
+
+crate::tool!(share_password);
 
 fn import() -> ArtifactTool {
   ArtifactTool::new(

@@ -901,6 +901,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shares/{token}/pass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A pass to the document a link with a password opens, for its password. */
+        get: operations["listSharesPassByToken"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/shares/{token}/password": {
         parameters: {
             query?: never;
@@ -1724,6 +1741,15 @@ export interface components {
         SharePage: {
             items: components["schemas"]["Share"][];
             more: boolean;
+        };
+        /** @description A pass to the document a link with a password opens: it stands in the token's place in every share read. */
+        SharePass: {
+            /**
+             * Format: int64
+             * @description Epoch milliseconds.
+             */
+            expiresAt: number;
+            pass: string;
         };
         /** @description A link's password set anew. */
         SharePasswordInput: {
@@ -3657,6 +3683,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentKind"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSharesPassByToken: {
+        parameters: {
+            query?: {
+                /** @description The link's password. */
+                password?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The share link's token. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A pass to the document a link with a password opens, for its password. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharePass"];
                 };
             };
             default: components["responses"]["Error"];

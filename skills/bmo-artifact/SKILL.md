@@ -29,6 +29,7 @@ documents of the account your session acts for; nobody else reads them until the
 | `artifact/artifact_document` | Read one document's record | `documentId` |
 | `artifact/artifact_content` | Read its file, in base64 | `documentId` |
 | `artifact/artifact_share` | Make or get a document's link | `documentId` |
+| `artifact/artifact_share_password` | Set, change or take off a link's password | `token`, `password` |
 | `artifact/artifact_shares` | List live links | none |
 | `artifact/artifact_unshare` | End a link | `token` |
 | `artifact/artifact_import` | Import a web page, read in the background | `url`, `actorName` |
@@ -123,6 +124,8 @@ but the tool host refuses it: pass the words as `body`.
 
 - `artifact_share` answers the document's link, making it when it has none; `expiresAt` (epoch milliseconds)
   gives it an end. `artifact_unshare` ends a link by its `token`; its address then answers that it has ended.
+- `artifact_share` with `password` guards a link it makes; a link that already stands keeps its password, which
+  `artifact_share_password` sets, changes or, with null, takes off. Hand the password to the reader apart from the link.
 - `artifact_import` answers at once with `state: "fetching"`, later `filed` with `documentId` or `failed` with
   `error`. No tool reads an import back: find what it filed with `artifact/artifact_documents` (`kind: "import"`,
   its `scope`) or `artifact/artifact_search` on its title.

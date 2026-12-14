@@ -30,8 +30,9 @@ const INSTRUCTIONS: &str = "Keeps documents, finds them again and shares them by
   record or learning book, or an HTML page, with artifact_file; find documents with artifact_search or list \
   them with artifact_documents; read one with artifact_document and its file with artifact_content; rewrite \
   it with artifact_rewrite and attach files with artifact_attach; hand a reader a link with artifact_share, \
-  list links with artifact_shares and end one with artifact_unshare; bring a web page in whole with \
-  artifact_import. A refusal comes back as a tool error carrying the service's status, code and sentence.";
+  guard one with a password with artifact_share_password, list links with artifact_shares and end one with \
+  artifact_unshare; bring a web page in whole with artifact_import. A refusal comes back as a tool error \
+  carrying the service's status, code and sentence.";
 
 /// The server over the service the client reaches.
 pub struct ArtifactServer {

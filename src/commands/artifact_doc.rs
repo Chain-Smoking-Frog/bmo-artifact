@@ -17,7 +17,7 @@ use crate::kinds::{Kind, RecordKind};
 use crate::plumbing::verb::{Answer, Shell, Verb, VerbError};
 use crate::wire::{
   AttachmentInput, AttachmentReplacement, Document, DocumentChange, DocumentInput, Labels, PageQuery,
-  ShareInput,
+  Share, ShareInput,
 };
 
 // The most attachments one read of a document's files answers.
@@ -49,6 +49,12 @@ pub struct ArtifactDocArgs {
   /// A file the document rewritten with --replace keeps, removed by its name; named again for each file.
   #[arg(long = "remove", requires = "replace")]
   removed: Vec<String>,
+  /// A file whose first line, its line end left off, is the password the document's link opens with.
+  #[arg(long)]
+  password_file: Option<PathBuf>,
+  /// The document's link opens with no password.
+  #[arg(long, conflicts_with = "password_file")]
+  no_password: bool,
   /// The room it is held under; the owner's own where left out.
   #[arg(long)]
   chat: Option<i64>,
@@ -90,6 +96,38 @@ fn words(ground: &Ground, file: &Path) -> Result<String, VerbError> {
   let bytes = ground.read(&file.to_string_lossy()).map_err(refused)?;
 
   String::from_utf8(bytes).map_err(|_| refused(format!("{said}: is not text this service can keep")))
+}
+
+// The password the link is set to: `None` leaves it as it stands, `Some(None)` takes it off.
+fn password(ground: &Ground, args: &ArtifactDocArgs) -> Result<Option<Option<String>>, VerbError> {
+  if args.no_password {
+    return Ok(Some(None));
+  }
+
+  let Some(file) = &args.password_file else {
+    return Ok(None);
+  };
+  let words = words(ground, file)?;
+  let line = words.lines().next().unwrap_or_default();
+
+  Ok(Some(Some(line.to_owned())))
+}
+
+// The link set to the password asked for, its address answered.
+async fn guarded(
+  client: &ArtifactClient,
+  share: Share,
+  password: Option<Option<String>>,
+) -> Result<String, VerbError> {
+  let Some(password) = password else {
+    return Ok(share.url);
+  };
+  let document_id = share.document_id;
+  let set = client.set_share_password(&share.token, password.as_deref()).await.map_err(|why| {
+    refused(format!("document {document_id} stands, but its link's password is not set: {why}"))
+  })?;
+
+  Ok(set.url)
 }
 
 fn answered(document: &Document, url: &str, attached: Vec<String>) -> Vec<String> {
@@ -238,6 +276,7 @@ pub async fn artifact_doc(
   };
   let title = args.title.as_deref().map(str::trim).filter(|title| !title.is_empty());
   let files = handed(&ground, &args.files)?;
+  let password = password(&ground, args)?;
 
   if let Some(body) = &body {
     drawn(body, &files)?;
@@ -278,6 +317,7 @@ pub async fn artifact_doc(
       })
       .await
       .map_err(refused)?;
+    let url = guarded(client, share, password).await?;
 
     let mut touched = attach(client, id, files, &kept).await?;
 
@@ -289,7 +329,7 @@ pub async fn artifact_doc(
       touched.push(format!("attachment {number}: {name} removed"));
     }
 
-    return Ok(answered(&document, &share.url, touched));
+    return Ok(answered(&document, &url, touched));
   }
 
   let Some(title) = title else {
@@ -318,7 +358,8 @@ pub async fn artifact_doc(
     .await
     .map_err(refused)?;
 
+  let url = guarded(client, published.share, password).await?;
   let attached = attach(client, published.document.id, files, &HashMap::new()).await?;
 
-  Ok(answered(&published.document, &published.share.url, attached))
+  Ok(answered(&published.document, &url, attached))
 }

@@ -19,7 +19,8 @@ use crate::wire::{
   DocumentReadsQuery, DocumentsQuery, EventPage, EventsQuery, GroundStanding, Health, Import, ImportInput,
   LabelValuePage, LabelValuesQuery, MemberShare, MemberShareChange, MemberSharePage, OWNER_UNIT_HEADER,
   OfficeEdited, OfficeEdits, PageQuery, Publication, Reference, ReferencePage, ScopeHolding, Share,
-  ShareInput, SharePage, SharesQuery, StorageEntry, StorageInput, UnitSharePage, WireError,
+  ShareInput, SharePage, SharePasswordInput, SharesQuery, StorageEntry, StorageInput, UnitSharePage,
+  WireError,
 };
 
 /// The agency's key under the data root.
@@ -575,6 +576,21 @@ impl ArtifactClient {
       .sent(self.request(Method::DELETE, &format!("/shares/{}", segment(token))))
       .await
       .map(drop)
+  }
+
+  /// `PUT /shares/{token}/password`: none takes the password off.
+  pub async fn set_share_password(
+    &self,
+    token: &str,
+    password: Option<&str>,
+  ) -> Result<Share, ClientFailure> {
+    self
+      .json(self.request(Method::PUT, &format!("/shares/{}/password", segment(token))).json(
+        &SharePasswordInput {
+          password: password.map(str::to_owned),
+        },
+      ))
+      .await
   }
 
   /// `POST /imports`.

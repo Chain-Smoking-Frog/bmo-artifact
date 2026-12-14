@@ -140,6 +140,7 @@ fn it_lists_exactly_its_tools_at_the_repository_version() {
       "artifact_rewrite",
       "artifact_search",
       "artifact_share",
+      "artifact_share_password",
       "artifact_shares",
       "artifact_unshare",
     ]
@@ -196,6 +197,43 @@ async fn a_harness_files_a_document_finds_it_and_shares_it_through_the_tools() {
       .is_some_and(|url| url.starts_with("https://")),
     "{shared}"
   );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_harness_guards_a_link_with_a_password_and_takes_it_off_through_the_tools() {
+  let service = Service::new().await;
+  let address = service.listening().await;
+  let answers = tokio::task::spawn_blocking(move || {
+    let (mut server, _) = Server::started(&address);
+    let mut call = |id: i64, name: &str, arguments: Value| {
+      server.send(json!({
+        "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": arguments },
+      }));
+      server.answer(id)["result"].clone()
+    };
+    let filed = call(
+      2,
+      "artifact_file",
+      json!({ "body": { "kind": "record", "title": "Guarded notes", "body": "Words.", "actorName": "tester", "labels": {} } }),
+    );
+    let id = filed["structuredContent"]["id"].clone();
+    let shared = call(3, "artifact_share", json!({ "documentId": id, "password": "open sesame" }));
+    let token = shared["structuredContent"]["token"].clone();
+    let short = call(4, "artifact_share_password", json!({ "token": token, "password": "abc" }));
+    let changed = call(5, "artifact_share_password", json!({ "token": token, "password": "another one" }));
+    let off = call(6, "artifact_share_password", json!({ "token": token }));
+
+    (shared, short, changed, off)
+  })
+  .await
+  .expect("the harness ran");
+  let (shared, short, changed, off) = answers;
+
+  assert_eq!(shared["structuredContent"]["password"], true, "{shared}");
+  assert_eq!(short["isError"], true, "{short}");
+  assert_eq!(changed["structuredContent"]["password"], true, "{changed}");
+  assert_eq!(off["structuredContent"]["password"], false, "{off}");
+  assert_eq!(off["structuredContent"]["url"], shared["structuredContent"]["url"], "{off}");
 }
 
 // A small picture's bytes, in base64 as the attach tool takes them.

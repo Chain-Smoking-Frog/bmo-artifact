@@ -173,6 +173,16 @@ capabilities = ["documents.file"]
 
 [[entry]]
 namespace = "artifact"
+name = "artifact_share_password"
+title = "Set a share link's password"
+description = "Set, change or take off the password a share link opens with."
+input = "artifact_share_password.json"
+output = "artifact_share_password.output.json"
+manual = "artifact_share_password.md"
+capabilities = ["documents.file"]
+
+[[entry]]
+namespace = "artifact"
 name = "artifact_shares"
 title = "List share links"
 description = "List live share links, of one document or of all."

@@ -176,6 +176,7 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
       "artifact_rewrite",
       "artifact_search",
       "artifact_share",
+      "artifact_share_password",
       "artifact_shares",
       "artifact_unshare",
     ]
