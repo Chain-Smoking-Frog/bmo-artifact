@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { bodyWithoutRepeatedTitle, categoryFilter, categoryOf, contentsOf, fileAddresses, filesAround, headSounds, hostInitial, hostOf, instructionOf, keptNames, kindOf, labelsBesideInstruction, lacksOf, languageOf, numberText, STANDING_CATEGORIES, textPreview } from "../../app/domain/document-view";
+import { activeEntry, bodyWithoutRepeatedTitle, categoryFilter, categoryOf, contentsOf, fileAddresses, filesAround, headSounds, hostInitial, hostOf, instructionOf, keptNames, kindOf, labelsBesideInstruction, lacksOf, languageOf, numberText, STANDING_CATEGORIES, textPreview } from "../../app/domain/document-view";
 
 import type { ArtifactAttachment } from "../../shared/types";
 
@@ -63,6 +63,15 @@ describe("a document's contents", () => {
       { slug: "section-2", text: "Under", depth: 2 },
       { slug: "section-4", text: "Two", depth: 1 }
     ]);
+  });
+
+  test("mark the section being read by the last heading passed, one too deep for them by the entry before it", () => {
+    const { entries, slugs } = contentsOf("## One\n\n### Under\n\n#### Deeper\n\n## Two", 2);
+
+    expect(activeEntry(entries, slugs, "section-3")).toBe("section-2");
+    expect(activeEntry(entries, slugs, "section-4")).toBe("section-4");
+    expect(activeEntry(entries, slugs, null)).toBe("section-1");
+    expect(activeEntry([], slugs, "section-3")).toBeNull();
   });
 });
 

@@ -8,11 +8,13 @@
         <li v-for="entry in props.contents" :key="entry.slug">
           <button
             type="button"
-            class="w-full truncate rounded-md py-2 text-start text-sm text-default transition-colors hover:bg-elevated active:bg-accented"
+            class="w-full rounded-md py-2 text-start text-sm transition-colors"
+            :class="entry.slug === props.active ? 'bg-elevated font-medium text-highlighted hover:bg-accented/75 active:bg-accented/75' : 'text-default hover:bg-elevated active:bg-accented'"
+            :aria-current="entry.slug === props.active ? 'location' : undefined"
             :style="{ paddingInlineStart: `${0.5 + (entry.depth - 1) * 0.75}rem` }"
             @click="emit('go', entry.slug)"
           >
-            {{ entry.text }}
+            <HintTip :text="entry.text" cut press class="block truncate">{{ entry.text }}</HintTip>
           </button>
         </li>
       </ul>
@@ -42,12 +44,14 @@ import type { ArtifactReference } from "../../shared/types";
 
 interface Props {
   contents: readonly ContentsEntry[];
+  // The entry of the section being read, marked among the contents.
+  active?: string | null;
   references: readonly ArtifactReference[];
   // Where a reference's preview picture is served, and how one is read with its preview.
   image: (reference: ArtifactReference) => string;
   read: (reference: ArtifactReference) => Promise<ArtifactReference>;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), { active: null });
 const emit = defineEmits<{ go: [slug: string] }>();
 </script>

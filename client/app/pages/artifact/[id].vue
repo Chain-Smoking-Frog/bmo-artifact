@@ -111,9 +111,10 @@ import {
   referenceImageAddress,
   shareRoad
 } from "../../domain/artifact";
+import { followHeadings } from "../../domain/contents-follow";
 import { followDocument } from "../../domain/document-follow";
 import { documentReading, scriptOf } from "../../domain/document-reading";
-import { bodyWithoutRepeatedTitle, contentsOf, instructionOf, kindOf, labelsBesideInstruction, numberText } from "../../domain/document-view";
+import { activeEntry, bodyWithoutRepeatedTitle, contentsOf, instructionOf, kindOf, labelsBesideInstruction, numberText } from "../../domain/document-view";
 import { usePageActions } from "../../domain/hosted-page";
 import { memberRoad, shareFailure, usePeopleDirectory } from "../../domain/members";
 import { officeMode, officePath, readOfficeFormats } from "../../domain/office";
@@ -299,8 +300,18 @@ const bodyProps = computed(() => ({
   labels: held.value === null ? null : labelsBesideInstruction(held.value.document.labels)
 }));
 
+// The last heading the text has been scrolled past, which the contents beside it mark the section of. A text drawn in
+// another box, as the width crosses, stands at its top again.
+const passed = ref<string | null>(null);
+let unfollowHeadings: (() => void) | null = null;
+
+watch(narrow, () => {
+  passed.value = null;
+});
+
 const sideProps = computed(() => ({
   contents: contents.value.entries,
+  active: activeEntry(contents.value.entries, contents.value.slugs, passed.value),
   references: held.value?.references ?? [],
   image: (reference: ArtifactReference) => referenceImageAddress(documentId.value, reference.id),
   read: (reference: ArtifactReference) => readReference(documentId.value, reference.id)
@@ -393,6 +404,7 @@ function follow(): void {
 onBeforeUnmount(() => {
   following?.stop();
   following = null;
+  unfollowHeadings?.();
 });
 
 // Back to where the reader came from: the front page or the list as it was narrowed, by the browser's own step back so
@@ -406,11 +418,13 @@ function goBack(): void {
 
 watch(documentId, () => {
   held.value = null;
+  passed.value = null;
   void load();
   follow();
 });
 
 onMounted(() => {
+  unfollowHeadings = followHeadings((slug) => (passed.value = slug));
   void load();
   void readOfficeFormats().then((formats) => (officeFormats.value = formats));
   follow();

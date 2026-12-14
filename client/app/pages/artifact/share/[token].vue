@@ -60,7 +60,8 @@ import { useI18n } from "vue-i18n";
 
 import { DOCUMENT_PALETTE } from "../../../../shared/document-design";
 import { SHARE_ROBOTS, previewDescription, shareHeadTags } from "../../../../shared/share-head";
-import { bodyWithoutRepeatedTitle, contentsOf } from "../../../domain/document-view";
+import { followHeadings } from "../../../domain/contents-follow";
+import { activeEntry, bodyWithoutRepeatedTitle, contentsOf } from "../../../domain/document-view";
 import {
   linkEnded,
   readSharedAttachments,
@@ -136,8 +137,18 @@ const bodyProps = computed(() => ({
   address: (attachment: ArtifactAttachment, download = false) => sharedAttachmentAddress(token.value, attachment.id, download)
 }));
 
+// The last heading the text has been scrolled past, which the contents beside it mark the section of. A text drawn in
+// another box, as the width crosses, stands at its top again.
+const passed = ref<string | null>(null);
+let unfollowHeadings: (() => void) | null = null;
+
+watch(narrow, () => {
+  passed.value = null;
+});
+
 const sideProps = computed(() => ({
   contents: contents.value.entries,
+  active: activeEntry(contents.value.entries, contents.value.slugs, passed.value),
   references: held.value?.references ?? [],
   image: (reference: ArtifactReference) => sharedReferenceImageAddress(token.value, reference.id),
   read: (reference: ArtifactReference) => readSharedReference(token.value, reference.id)
@@ -239,6 +250,7 @@ async function load(quiet = false): Promise<boolean> {
 let following: { stop: () => void } | null = null;
 
 onMounted(() => {
+  unfollowHeadings = followHeadings((slug) => (passed.value = slug));
   void load();
   following = followDocument(sharedEventsAddress(token.value), {
     changed: () => void load(true),
@@ -249,5 +261,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   following?.stop();
   following = null;
+  unfollowHeadings?.();
 });
 </script>

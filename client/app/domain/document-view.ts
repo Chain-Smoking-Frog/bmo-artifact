@@ -121,6 +121,17 @@ export function contentsOf(markdown: string, depth: number): { entries: Contents
   return { entries, slugs };
 }
 
+/**
+ * The contents entry of the section being read: the last heading passed, or the nearest one before it that the
+ * contents list; the first entry before any is passed, and null for no contents.
+ */
+export function activeEntry(entries: readonly ContentsEntry[], slugs: readonly string[], passed: string | null): string | null {
+  const listed = new Set(entries.map((entry) => entry.slug));
+  const behind = passed === null ? [] : slugs.slice(0, slugs.indexOf(passed) + 1);
+
+  return behind.findLast((slug) => listed.has(slug)) ?? entries[0]?.slug ?? null;
+}
+
 // The plain words of a heading's inline tokens, every leaf's raw joined and strong and em and code
 // unwrapped to what they say, for the comparison `bodyWithoutRepeatedTitle` makes.
 function plainWords(tokens: readonly Token[]): string {

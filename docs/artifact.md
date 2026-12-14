@@ -807,7 +807,7 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
     that lacks a part」), its labels but its instruction and what it lacks on a secondary line under the title,
     each name and value, that wraps, and no action and no line under the title but these and what its translation
     says of itself — its file drawn as markdown with
-    a table of contents of its kind's depth, its files after it (「The files after the body」), its references beside it, each with the picture its preview declares; a page fills the screen in
+    a table of contents of its kind's depth, whose entry for the section being read stands marked and moves with the text as it is scrolled either way, its files after it (「The files after the body」), its references beside it, each with the picture its preview declares; a page fills the screen in
     its frame, under the screen's row and a row holding its title bold, 18px on a phone and 20px wider, wrapping between words onto at
     most two lines; a title longer than that is cut at the end of the second line and shows whole in the
     console's tooltip for a cut line, and one shown whole carries no tooltip; under the title, what the page still
