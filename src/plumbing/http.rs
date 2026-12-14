@@ -8,7 +8,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::{FromRequestParts, Query, RawPathParams, Request, State};
+use axum::extract::{FromRequestParts, MatchedPath, Query, RawPathParams, Request, State};
 use axum::http::{Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Json, Response};
@@ -99,6 +99,8 @@ pub trait Route: Send + Sync + 'static {
   const CONSOLE: ConsoleReach = ConsoleReach::Closed;
   /// What lets a call reach it: the bearer, unless the route reads a token of its own.
   const ADMISSION: Admission = Admission::Bearer;
+  /// Whether it only reads under a method that writes: a unit's key is then asked `viewer`.
+  const READS: bool = false;
 
   fn answer(&self, call: Call) -> impl Future<Output = Result<Response, Refused>> + Send;
 
@@ -114,6 +116,7 @@ pub trait Answers: Send + Sync {
   fn path(&self) -> &'static str;
   fn console(&self) -> ConsoleReach;
   fn admission(&self) -> Admission;
+  fn reads(&self) -> bool;
   fn answer(&self, call: Call) -> Answering<'_>;
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation;
 }
@@ -133,6 +136,10 @@ impl<R: Route> Answers for R {
 
   fn admission(&self) -> Admission {
     R::ADMISSION
+  }
+
+  fn reads(&self) -> bool {
+    R::READS
   }
 
   fn answer(&self, call: Call) -> Answering<'_> {
@@ -470,10 +477,20 @@ fn forbidden(error: &str) -> Refused {
   Refused::new(StatusCode::FORBIDDEN, "forbidden", error)
 }
 
-// What a call says of itself that a key is judged by: its method and path, and the account or the unit it names it
-// acts for. Taken whole before the account service is asked, so nothing of the request is held across the asking.
+// The relation a call asks of a unit's key: its method's, or `viewer` where the route it matched only reads.
+fn relation_of(request: &Request) -> &'static str {
+  let matched = request.extensions().get::<MatchedPath>().map(MatchedPath::as_str);
+  let reads = routes()
+    .any(|route| route.reads() && route.method() == *request.method() && Some(route.path()) == matched);
+
+  if reads { "viewer" } else { relation_for(request.method()) }
+}
+
+// What a call says of itself that a key is judged by: the relation it asks and its path, and the account or the
+// unit it names it acts for. Taken whole before the account service is asked, so nothing of the request is held
+// across the asking.
 struct Asked {
-  method: Method,
+  relation: &'static str,
   path: String,
   /// The account named in `Owner-Key`, where it is a whole number; any other is the route's to refuse.
   account: Option<String>,
@@ -487,7 +504,7 @@ impl Asked {
     let text = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
 
     Self {
-      method: request.method().clone(),
+      relation: relation_of(request),
       path: request.uri().path().to_owned(),
       account: text(OWNER_KEY_HEADER)
         .filter(|key| !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_digit()))
@@ -505,7 +522,7 @@ impl Asked {
 // to act for it. A key the account service does not know holds nothing and is refused 403.
 async fn keyed(standing: &Standing, key: &str, asked: Asked) -> Result<Credential, Refused> {
   let accounts = &standing.accounts;
-  let relation = relation_for(&asked.method);
+  let relation = asked.relation;
   let documents = designed::documents();
   let mut classes = Vec::new();
 

@@ -183,3 +183,17 @@ why = "The testbed's health check reads GET /health."
 # no relation: the receiver calls no route of this service.
 # no relation: outgoing calls to Microsoft Graph go to a service outside the platform, and the page reader is a
 #   library of this process; the page token road's own service declares and judges who it lends a token to.
+
+# --- #4926
+
+[[relation]]
+subject = "service:project"
+relation = "viewer"
+object = "artifact/document:*"
+why = "Reads documents: the project unit finds, resolves and reads the documents its projects link, as their source."
+
+[[relation]]
+subject = "service:project"
+relation = "act_for"
+object = "artifact/user:*"
+why = "Names the reader in Owner-Key: the project unit reads each source as the person opening the project."

@@ -144,7 +144,8 @@ key holding one on the screens (「Callers」).
   account service does not answer, 502 `upstream-failed`.
 - **The console face answers a key as it answers its token:** a bearer it does not admit, an unknown key among
   them, is refused 401 `unauthorized` there.
-- **The relation asked is the route's:** `viewer` for `GET`, `HEAD` and `OPTIONS`, `editor` for any other method, on
+- **The relation asked is the route's:** `viewer` for `GET`, `HEAD`, `OPTIONS` and `POST /project-source/resolve`,
+  which only reads, `editor` for any other call, on
   `artifact/screen:*` for the console's screens, which makes the call the console's under the face's guard, and on
   `artifact/document:*` for every other unit, which makes it the service's. `GET /health` is also open to a unit
   holding `viewer` on `artifact/health:root`.

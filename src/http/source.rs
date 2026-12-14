@@ -98,6 +98,7 @@ pub struct SourceResolve;
 impl Route for SourceResolve {
   const METHOD: Method = Method::POST;
   const PATH: &'static str = "/project-source/resolve";
+  const READS: bool = true;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let reader = reader(&call)?;

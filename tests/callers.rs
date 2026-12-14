@@ -245,6 +245,36 @@ async fn a_declared_key_reaches_the_routes_its_relations_ask_acting_only_for_who
 }
 
 #[tokio::test]
+async fn the_project_units_declared_lines_reach_the_source_reads_and_write_nothing() {
+  let directory = directory_with_keys();
+  let service = standing_for(&directory).await;
+  let reader = [("owner-key", "5")];
+
+  directory.key("project-key", "project");
+  for line in declared().unwrap().iter().filter(|line| line.subject == "service:project") {
+    directory.relate(&line.subject, &line.relation, &line.object);
+  }
+
+  let find = call(&service, Some("project-key"), Method::GET, "/project-source/find", &reader).await;
+  let resolve = service
+    .call_by(
+      Some("project-key"),
+      Method::POST,
+      "/project-source/resolve",
+      Some(json!({ "refs": [] })),
+      &reader,
+    )
+    .await
+    .status;
+
+  assert_eq!((find, resolve), (StatusCode::OK, StatusCode::OK));
+  assert_eq!(
+    call(&service, Some("project-key"), Method::POST, "/documents", &reader).await,
+    StatusCode::FORBIDDEN
+  );
+}
+
+#[tokio::test]
 async fn a_key_may_not_act_for_an_account_it_holds_no_right_for() {
   let directory = directory_with_keys();
   let service = standing_for(&directory).await;
