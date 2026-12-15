@@ -429,9 +429,23 @@ async fn an_attachment_is_kept_listed_and_sent_with_its_range_and_its_picture_is
 
 #[tokio::test]
 async fn a_picture_the_body_draws_by_a_path_ending_in_its_name_is_the_cover() {
+  assert_second_is_cover(
+    "![a figure](/elsewhere/searches/1/images/second.png) and ![away](https://example.com/first.png)",
+  )
+  .await;
+}
+
+#[tokio::test]
+async fn a_picture_a_figure_block_marks_is_the_cover_ahead_of_one_drawn_after_it() {
+  assert_second_is_cover(
+    "```figure\n{\"image\": \"second.png\", \"marks\": []}\n```\n\n![after](first.png)",
+  )
+  .await;
+}
+
+// Files `body` with two kept pictures, `first.png` red and `second.png` blue, and holds its cover to the blue one.
+async fn assert_second_is_cover(body: &str) {
   let service = Service::new().await;
-  let body =
-    "![a figure](/elsewhere/searches/1/images/second.png) and ![away](https://example.com/first.png)";
   let id = service
     .call(Method::POST, "/documents", Some(record("Pictured by path", body)))
     .await
@@ -458,7 +472,7 @@ async fn a_picture_the_body_draws_by_a_path_ending_in_its_name_is_the_cover() {
   let drawn = image::load_from_memory(&cover.bytes).expect("a picture").to_rgb8();
   let image::Rgb([red, _, blue]) = *drawn.get_pixel(drawn.width() / 2, drawn.height() / 2);
 
-  assert!(blue > red, "the cover is the picture the body draws by its path, not the first kept");
+  assert!(blue > red, "the cover is the first picture the body draws, not the first kept");
 }
 
 #[tokio::test]

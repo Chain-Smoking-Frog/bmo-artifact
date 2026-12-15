@@ -255,10 +255,10 @@ settings; no other unit reads or writes the database, and no other unit writes a
   - Where the bytes say no more than a plain text or a bare file, the type the caller gave is kept.
 - **A picture is kept as AVIF, upright,** inside 2048 pixels. A picture that will not convert, and a GIF
   or a WebP that may be animated, are kept as the bytes that came.
-- **A body draws a kept picture by its name:** a markdown picture whose target is the name the file is
-  kept under, or a path with no scheme whose last part is that name, is drawn from the kept file, and a
-  link written either way opens it. A web address is never read as a kept name. A reader resolves the
-  name under the route it reads the document on.
+- **A body draws a kept picture by its name:** a markdown picture whose target, or a `figure` block whose
+  `image` (「How a document is drawn」), is the name the file is kept under, or a path with no scheme whose
+  last part is that name, is drawn from the kept file, and a link written either way opens it. A web address
+  is never read as a kept name. A reader resolves the name under the route it reads the document on.
 - **The role is the caller's word for the file's part.** `head` marks a file a reader is shown at a
   markdown document's head; a narration's sound is attached with it. A page stands its sounds where it
   writes them (「An HTML page」).
@@ -641,6 +641,16 @@ sheet and the console bundle reads to draw a document.
 - **Diagrams** in a markdown body are fenced `mermaid` blocks, drawn in the design's colours; in a page,
   inline SVG in the page's own colours. A diagram names no colour of its own, so it is right in both
   schemes.
+- **Charts** in a markdown body are fenced `chart` blocks, each a Vega-Lite spec written as JSON, drawn by
+  `bmo-ui`'s chart module as SVG in the design's theme and again when the theme switches. A chart draws the
+  rows its own source carries: a spec naming an address, or one that cannot be drawn, stays the code it was
+  written as.
+- **Figures** in a markdown body are fenced `figure` blocks, each a picture with places marked on it, written
+  as JSON: `image`, a kept picture's name or a picture's web address; `caption`, default empty; and `marks`,
+  each a `label` at `x` and `y`, shares from 0 to 1 of the picture's width and height from its top left.
+  - The picture is drawn as any picture the body draws, with a point at each mark and its label beside it,
+    to the right of a point in the picture's left half and to the left of one in the right half.
+  - A block written otherwise, or naming a picture there is no address for, stays code.
 - **Footnote marks** cite the pages a markdown body rests on, as a research's body does.
   - **A mark** is a number in square brackets, with a dagger after the number where the value was read only
     in a search's snippet, written straight into the text, or written as a link to `#mark-` and the mark's

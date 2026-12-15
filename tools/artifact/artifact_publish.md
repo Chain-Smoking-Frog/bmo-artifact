@@ -29,7 +29,8 @@ bmo use artifact/artifact_publish --json '{"title": "<title>", "description": "<
 
 Hand over `share.url` exactly as answered; it is already absolute. The link has no end, opens without a console
 login, and survives restarts and rewrites: it always shows the newest body. Attach the pictures the body draws with
-`artifact/artifact_attach` on `document.id`.
+`artifact/artifact_attach` on `document.id`. How a document is designed, with its pictures and its `chart` and
+`figure` blocks, is the `bmo-artifact` skill's 「Design」.
 
 ## Refusals
 

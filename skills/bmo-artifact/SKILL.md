@@ -89,9 +89,9 @@ but the tool host refuses it: pass the words as `body`.
 
 ## Pictures
 
-- Put each picture in the body, where the words speak of it: a picture you drew, a reference you used, a chart,
-  a screenshot, each drawn as `![a caption](<the attached name>)`. Put what is compared side by side in one table
-  row, the reference first.
+- Put each picture in the body, where the words speak of it: a picture you drew, a reference you used, a
+  screenshot, each drawn as `![a caption](<the attached name>)`, or as the `image` of a `figure` block
+  (「Design」). Put what is compared side by side in one table row, the reference first.
 - Save a picture as a file before filing. Download one found on the web first and draw it from that file; put its
   source link, who made it and its licence beside it. A link never replaces the picture.
 - A document whose pictures are only attached, or only linked, is not finished. `artifact_attach` refuses a
@@ -106,6 +106,47 @@ but the tool host refuses it: pass the words as `body`.
   document's body.
 - From a shell, `bmo artifact doc` files the body and attaches each file named with `--file` in one call, and
   `bmo artifact doc --replace <id>` rewrites a document under its number.
+
+## Design
+
+- Give each section one to three real pictures that show what it speaks of: photographs, screenshots, product
+  pictures, illustrations, cutaways or drawings, of different views. A chart or a diagram never stands in for one.
+- Draw numbers that are compared or that change as a `chart` block, values that belong to parts of a thing as a
+  `figure` block over its picture, and how things are connected as a `mermaid` block. Never use Mermaid's
+  `xychart-beta` or `pie`.
+- Pick a chart's form by the relation it shows: ranking (sorted bars), change over time (a line), distribution
+  (a histogram), part to whole (a stacked bar), correlation (a scatter), deviation (bars from zero).
+- Each chart carries one message, with a title that states it, the unit in each axis title, its values written
+  on it and a quiet grid. One series takes no legend; lines are named at their ends rather than in a legend.
+  Colour never carries a meaning alone.
+- A table holds the exact values; a chart shows their shape.
+- `chart` and `figure` blocks are drawn in a markdown body alone. In a `page`, whose layout you write, draw
+  charts as inline SVG and keep lines near 80 characters, no card inside a card, and no words running over
+  their box or each other.
+
+A `chart` block is a Vega-Lite spec as JSON. Put the rows in `data.values`: a spec naming a `url`, and one that
+is not JSON, is shown as code. Name no colour, `config`, `background` or width; the house theme sets them. It
+shows no tooltip, so write values with a `text` mark. Write years as strings, or a number gets a thousands
+separator.
+
+```chart
+{"title": "Front armour is three times the rear's",
+ "data": {"values": [{"part": "Front", "mm": 120}, {"part": "Side", "mm": 70}, {"part": "Rear", "mm": 40}]},
+ "encoding": {"y": {"field": "part", "type": "nominal", "sort": null, "title": null},
+              "x": {"field": "mm", "type": "quantitative", "title": "Thickness (mm)"}},
+ "layer": [{"mark": "bar"},
+           {"mark": {"type": "text", "align": "left", "dx": 6}, "encoding": {"text": {"field": "mm"}}}]}
+```
+
+A `figure` block marks places on a picture. `image` is an attached name; `x` and `y` are shares from 0 to 1 of
+the picture's width and height from its top left. Look at the picture to find each place, keep labels short and
+marks apart, and put the picture's source and licence in `caption` or beside the block. A block that is not this
+shape is shown as code, and then draws no picture.
+
+```figure
+{"image": "tank.jpg", "caption": "Armour thickness by part",
+ "marks": [{"x": 0.42, "y": 0.31, "label": "Upper front 120 mm"}, {"x": 0.78, "y": 0.55, "label": "Side 70 mm"}]}
+```
 
 ## Labels
 
@@ -214,7 +255,7 @@ sentence when the tool itself refused.
 |---|---|
 | `path` names a file on the machine the caller stands on | Pass the file's text as `body`. |
 | `bad-request`, `the arguments are not the shape this tool takes` | Fix the argument the text names; check the tool's manual. |
-| `bad-request`, `the body draws no picture named <name>` | Put `![caption](<name>)` in the body with `artifact/artifact_edit`, then attach again. |
+| `bad-request`, `the body draws no picture named <name>` | Put `![caption](<name>)`, or a `figure` block of it, in the body with `artifact/artifact_edit`, then attach again. |
 | `conflict`, `edit <n>: … stands nowhere` or `… more than once` | Read the document with `artifact/artifact_content` and give words it holds now, with more around them. |
 | `bad-request`, `already keeps a file named <name>` | Attach under a new name and draw that name in the body. |
 | `bad-request`, another sentence | Fix what the sentence names (a kind, a title, an empty body, `actorName`, a past `expiresAt`). |

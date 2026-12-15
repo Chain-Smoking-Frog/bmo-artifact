@@ -405,6 +405,29 @@ async fn the_files_it_is_handed_are_attached_under_their_own_names_a_kept_name_i
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_picture_a_figure_block_marks_is_one_the_body_draws() {
+  let service = Service::new().await;
+  let address = service.listening().await;
+  let root = tempfile::tempdir().expect("a folder");
+  let plan = picture(&root, "plan.png");
+  let figure = |x: &str| {
+    format!(
+      "# Report\n\n```figure\n{{\"image\": \"plan.png\", \"marks\": [{{\"x\": {x}, \"y\": 0.5, \"label\": \"door\"}}]}}\n```\n"
+    )
+  };
+  // A block with a mark off its picture is drawn as code, so it draws no picture.
+  let off = file(&root, "off.md", &figure("1.2"));
+  let refused = run(&address, &["--title", "A report", "--body", &off, "--file", &plan]).await;
+
+  assert!(refused.err.contains("draws no picture named plan.png"), "{}", refused.err);
+
+  let marked = file(&root, "marked.md", &figure("0.4"));
+  let taken = run(&address, &["--title", "A report", "--body", &marked, "--file", &plan]).await;
+
+  assert!(taken.ok, "{}", taken.err);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_picture_the_body_does_not_draw_is_refused_and_nothing_is_filed() {
   let service = Service::new().await;
   let address = service.listening().await;
