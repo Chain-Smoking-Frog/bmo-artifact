@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import { drawCharts } from "bmo-ui/app/domain/chart";
 import { colourCode, forgetCode } from "bmo-ui/app/domain/code-colour";
 import { copyFromPress } from "bmo-ui/app/domain/code-copy";
 import { drawDiagrams } from "bmo-ui/app/domain/diagram";
@@ -93,7 +94,7 @@ const props = defineProps<Props>();
 const emit = defineEmits<{ rendered: [element: HTMLElement] }>();
 const shown = useTemplateRef<HTMLElement>("shown");
 
-// A diagram in the text is drawn, and a code block coloured, in the theme the text stands in.
+// A diagram or a chart in the text is drawn, and a code block coloured, in the theme the text stands in.
 const dark = useDarkScheme();
 
 // The reading when it had already arrived before this text was drawn — except while the page is
@@ -110,11 +111,12 @@ const html = computed<string | null>(() =>
 // text drawn for the first time, or one that cannot be changed in place, is drawn whole.
 const drawn = shallowRef<string | null>(null);
 
-// What is drawn into the text once it stands on the page: its blocks, its diagrams, its code's colours and its
-// pictures' copies. Each of these passes over what it has already drawn.
+// What is drawn into the text once it stands on the page: its blocks, its diagrams and charts, its code's colours
+// and its pictures' copies. Each of these passes over what it has already drawn.
 function drawInto(root: HTMLElement): void {
   emit("rendered", root);
   void drawDiagrams(root, dark.value);
+  void drawCharts(root, dark.value);
   colourCode(root, dark.value);
   drawKeptPictures(root);
 }
@@ -375,10 +377,11 @@ onBeforeUnmount(() => {
   }
 });
 
-// A diagram in the text is drawn, and a code block coloured, again when its theme switches.
+// A diagram or a chart in the text is drawn, and a code block coloured, again when its theme switches.
 watch(dark, (inDark) => {
   if (shown.value !== null) {
     void drawDiagrams(shown.value, inDark);
+    void drawCharts(shown.value, inDark);
     colourCode(shown.value, inDark);
   }
 });

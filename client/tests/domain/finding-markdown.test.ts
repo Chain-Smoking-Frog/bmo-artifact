@@ -328,3 +328,60 @@ describe("a diagram block", () => {
     expect(findingHtml(t, "```mermaidish\nflowchart TD\n```")).not.toContain("data-diagram");
   });
 });
+
+describe("a chart block", () => {
+  test("stands as a chart's place holding its source, with no copy button", () => {
+    const html = findingHtml(t, ["```chart", '{"mark": "<b>"}', "```"].join("\n"));
+
+    expect(html).toContain('<div class="markdown-chart" data-chart><pre><code>{&quot;mark&quot;: &quot;&lt;b&gt;&quot;}</code></pre></div>');
+    expect(html).not.toContain("data-copy");
+  });
+});
+
+describe("a figure block", () => {
+  const files = (href: string): string | null => (href === "tank.png" ? "/base/api/archive/4/attachments/9" : null);
+  const fenced = (source: string): string => ["```figure", source, "```"].join("\n");
+  const figure = (written: object): string => fenced(JSON.stringify(written));
+
+  test("stands as its picture with each mark at its share of it, the label toward the farther side edge", () => {
+    const marks = [
+      { x: 0.2, y: 0.5, label: "Front 120 mm" },
+      { x: 0.8, y: 0.317, label: "<rear>" }
+    ];
+    const html = findingHtml(t, figure({ image: "tank.png", caption: "Armour <by part>", marks }), { images, files });
+
+    expect(html).toBe(
+      '<div class="markdown-figure"><span class="markdown-figure-stage">' +
+        '<img src="/base/api/archive/4/attachments/9" alt="Armour &lt;by part&gt;" loading="lazy" data-drawn-copies>' +
+        '<span class="markdown-mark markdown-mark--right" style="left: 20%; right: 0; top: 50%"><span class="markdown-mark-label">Front 120 mm</span></span>' +
+        '<span class="markdown-mark markdown-mark--left" style="left: 0; right: 20%; top: 31.7%"><span class="markdown-mark-label">&lt;rear&gt;</span></span>' +
+        '</span><span class="markdown-caption">Armour &lt;by part&gt;</span></div>\n'
+    );
+  });
+
+  test("draws a picture the record holds from the console's copy, naming where it was found", () => {
+    const html = findingHtml(t, figure({ image: "https://cdn.example.com/p.jpg", marks: [{ x: 0, y: 1, label: "corner" }] }), { images, files });
+
+    expect(html).toContain('<img src="/base/api/archive/4/refs/i1.1/image" alt="" loading="lazy" data-picture-address="https://cdn.example.com/p.jpg">');
+    expect(html).not.toContain("markdown-caption");
+  });
+
+  test("stays the code it was written as where it writes no figure or names a picture there is no address for", () => {
+    const sources = [
+      "not json",
+      "null",
+      JSON.stringify({ image: "tank.png" }),
+      JSON.stringify({ image: "tank.png", marks: [{ x: 1.2, y: 0.5, label: "off the picture" }] }),
+      JSON.stringify({ image: "tank.png", marks: [{ x: 0.5, y: -0.1, label: "above the picture" }] }),
+      JSON.stringify({ image: "tank.png", marks: [{ x: 0.5, y: 0.5 }] }),
+      JSON.stringify({ image: "https://tracker.example.net/a.png", marks: [] })
+    ];
+
+    for (const source of sources) {
+      const html = findingHtml(t, fenced(source), { images, files });
+
+      expect(html).toContain('data-language="figure"');
+      expect(html).not.toContain("<img");
+    }
+  });
+});

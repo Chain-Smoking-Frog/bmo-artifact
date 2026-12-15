@@ -312,6 +312,15 @@
   margin: 1.5rem 0;
 }
 
+/* A chart stands as bmo-ui draws it, its title and subtitle in the document's ink. */
+.markdown.markdown--finding .markdown-chart-title {
+  color: var(--doc-ink);
+}
+
+.markdown.markdown--finding .markdown-chart-subtitle {
+  color: var(--doc-muted);
+}
+
 /* A picture stands on a line of its own at no more than the column's width and a screen's worth of
    height, centred in the column, its caption centred under it in the muted colour. The ground is
    white in either theme: a diagram is drawn for paper, black lines on a transparent ground that
@@ -340,6 +349,70 @@
   font-size: 0.875rem;
   line-height: 1.5;
   color: var(--ui-text-muted);
+}
+
+/* A picture with places marked on it. The stage is the picture's own box, so a mark's share of the stage is its
+   share of the picture. A mark reaches from its point to the picture's farther side edge, so its label wraps inside
+   the picture, and a press on a point or a label falls through to the picture. */
+.markdown.markdown--finding .markdown-figure-stage {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+
+.markdown.markdown--finding .markdown-mark {
+  position: absolute;
+  display: flex;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.markdown.markdown--finding .markdown-mark--right {
+  justify-content: flex-start;
+  padding-left: 0.75rem;
+}
+
+.markdown.markdown--finding .markdown-mark--left {
+  justify-content: flex-end;
+  padding-right: 0.75rem;
+}
+
+/* The point: a ring in the accent, edged in the surface so it shows on a picture of either shade. */
+.markdown.markdown--finding .markdown-mark::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  box-sizing: border-box;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 3px solid var(--doc-accent);
+  border-radius: 50%;
+  background: var(--doc-surface);
+  box-shadow: 0 0 0 1px var(--doc-surface);
+  transform: translate(-50%, -50%);
+}
+
+.markdown.markdown--finding .markdown-mark--right::before {
+  left: 0;
+}
+
+.markdown.markdown--finding .markdown-mark--left::before {
+  left: 100%;
+}
+
+.markdown.markdown--finding .markdown-mark-label {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--doc-rule);
+  border-radius: var(--ui-radius);
+  background: var(--doc-surface);
+  color: var(--doc-ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 /* A footnote mark in a finding's text: a raised number that brings its source forward, at the caption size

@@ -39,6 +39,12 @@ describe("a finding's text", () => {
     expect(script).toContain("void drawDiagrams(shown.value, inDark);");
   });
 
+  test("draws the charts in its text once it is on the page, and again when the theme switches", () => {
+    expect(script).toContain('import { drawCharts } from "bmo-ui/app/domain/chart";');
+    expect(script).toContain("void drawCharts(root, dark.value);");
+    expect(script).toContain("void drawCharts(shown.value, inDark);");
+  });
+
   test("colours its code blocks when it is mounted with its HTML already drawn, and lets them go as the text is replaced or leaves", () => {
     expect(script).toContain("colourCode(root, dark.value);");
     expect(script).toContain('{ flush: "post", immediate: true }');

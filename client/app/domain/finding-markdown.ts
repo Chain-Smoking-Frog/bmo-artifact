@@ -1,11 +1,14 @@
+import { isChart } from "bmo-ui/app/domain/chart";
 import { isDiagram } from "bmo-ui/app/domain/diagram";
 import DOMPurify from "dompurify";
 import { Marked, Renderer, Tokenizer } from "marked";
 
 import { DRAWN_COPIES } from "./drawn-pictures";
+import { figureOf, isFigure } from "./figure-block";
 import { citeId, entryId } from "./footnotes";
 import { addressAsWritten, isWebAddress } from "./web-address";
 
+import type { Mark } from "./figure-block";
 import type { Translate } from "bmo-ui/shared/wording";
 import type { RendererThis, Token, TokenizerAndRendererExtension, Tokens } from "marked";
 
@@ -134,19 +137,55 @@ function fenceWord(info: string | undefined): string {
   return (info ?? "").trim().split(/\s+/)[0] ?? "";
 }
 
+// The place a block the screen draws once the text is on it stands as, holding its source.
+function drawnPlace(kind: "diagram" | "chart", source: string): string {
+  return `<div class="markdown-${kind}" data-${kind}><pre><code>${escapeHtml(source)}</code></pre></div>\n`;
+}
+
+// A share of a picture's side as the length that far along it.
+function along(share: number): string {
+  return `${Math.round(share * 10_000) / 100}%`;
+}
+
+// One mark over a picture: its point where it names, and its label beside the point, toward the farther side edge.
+function markOver({ x, y, label }: Mark): string {
+  const side = x < 0.5 ? "right" : "left";
+  const span = side === "right" ? `left: ${along(x)}; right: 0` : `left: 0; right: ${along(1 - x)}`;
+
+  return `<span class="markdown-mark markdown-mark--${side}" style="${span}; top: ${along(y)}"><span class="markdown-mark-label">${escapeHtml(label)}</span></span>`;
+}
+
+// A picture with places marked on it, drawn as a picture is with each mark laid over it, or null where the source
+// writes none or names a picture there is no address for.
+function annotatedPicture(source: string): string | null {
+  const figure = figureOf(source);
+  const address = figure === null ? null : pictureSource(figure.image);
+
+  if (figure === null || address === null) return null;
+
+  const stage = `<span class="markdown-figure-stage">${pictureElement(figure.image, address, figure.caption)}${figure.marks.map(markOver).join("")}</span>`;
+
+  return `<div class="markdown-figure">${stage}${captionLine(figure.caption)}</div>\n`;
+}
+
 // A fenced block stands in a box of its own with a copy button over its corner, as bmo-ui's code
 // modules read it: what a press does is the component's that put the text on the screen, and a
 // block whose fence names a language carries that word, which is what colours it. A block written
-// in a diagram language stands as a diagram's place instead, with no copy button.
+// in a diagram language or as a chart stands as a diagram's or a chart's place instead, and a figure
+// as its picture with its marks, none of them with a copy button.
 const COPY_ICON =
   '<svg class="markdown-copy-idle" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18q-.825 0-1.412-.587T7 16V4q0-.825.588-1.412T9 2h9q.825 0 1.413.588T20 4v12q0 .825-.587 1.413T18 18zm0-2h9V4H9zm-4 6q-.825 0-1.412-.587T3 20V6h2v14h11v2zm4-6V4z"/></svg>';
 const COPIED_ICON =
   '<svg class="markdown-copy-done" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m9.55 18l-5.7-5.7l1.425-1.425L9.55 15.15l9.175-9.175L20.15 7.4z"/></svg>';
 
 function copyableCode(this: RendererThis, token: Tokens.Code): string {
-  if (isDiagram(token.lang)) {
-    return `<div class="markdown-diagram" data-diagram><pre><code>${escapeHtml(token.text)}</code></pre></div>\n`;
-  }
+  if (isDiagram(token.lang)) return drawnPlace("diagram", token.text);
+  if (isChart(token.lang)) return drawnPlace("chart", token.text);
+
+  // A figure that writes none, or whose picture nothing answers for, stays the code it was written as.
+  const figure = isFigure(token.lang) ? annotatedPicture(token.text) : null;
+
+  if (figure !== null) return figure;
 
   const block = Renderer.prototype.code.call(this as unknown as Renderer, token).trimEnd();
   const language = escapeHtml(fenceWord(token.lang));
@@ -325,6 +364,21 @@ function blockPictures(tokens: readonly Token[]): Tokens.Image[] {
   return tokens.flatMap((token) => (token.type === "image" ? [token as Tokens.Image] : "tokens" in token && Array.isArray(token.tokens) ? blockPictures(token.tokens) : []));
 }
 
+// The element of a picture drawn from `source`, which the text names by the address `href` and the words `words`.
+function pictureElement(href: string, source: string, words: string): string {
+  // Where the picture was found, which the picture viewer names in place of the console's copy.
+  const found = isWebAddress(href) ? comparableAddress(href) : null;
+  const address = found === null ? "" : ` data-picture-address="${escapeHtml(found)}"`;
+  // A picture drawn from one of the document's kept files is drawn from its copies once it has loaded.
+  const kept = findingImages(comparableAddress(href)) === null ? ` ${DRAWN_COPIES}` : "";
+
+  return `<img src="${escapeHtml(source)}" alt="${escapeHtml(words)}" loading="lazy"${address}${kept}>`;
+}
+
+function captionLine(words: string): string {
+  return words === "" ? "" : `<span class="markdown-caption">${escapeHtml(words)}</span>`;
+}
+
 // The server's blocks, each drawn as a place the screen fills in with its own component once the
 // text is on the page: a fold with its label and its body, a gallery with its slides, and a place's
 // map with what it is found by. Until then a fold stands open and a gallery as its pictures one under
@@ -413,15 +467,8 @@ const findings = new Marked({
       }
 
       const text = pictureWords(picture.text);
-      const caption = text === "" ? "" : `<span class="markdown-caption">${escapeHtml(text)}</span>`;
-      // Where the picture was found, which the picture viewer names in place of the console's copy.
-      const found = isWebAddress(picture.href) ? comparableAddress(picture.href) : null;
-      const address = found === null ? "" : ` data-picture-address="${escapeHtml(found)}"`;
 
-      // A picture drawn from one of the document's kept files is drawn from its copies once it has loaded.
-      const kept = findingImages(comparableAddress(picture.href)) === null ? ` ${DRAWN_COPIES}` : "";
-
-      return `<span class="markdown-figure"><img src="${escapeHtml(source)}" alt="${escapeHtml(text)}" loading="lazy"${address}${kept}>${caption}</span>`;
+      return `<span class="markdown-figure">${pictureElement(picture.href, source, text)}${captionLine(text)}</span>`;
     }
   }
 });
