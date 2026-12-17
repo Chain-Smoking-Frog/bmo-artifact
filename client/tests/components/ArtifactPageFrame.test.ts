@@ -32,7 +32,7 @@ describe("a page's sounds", () => {
 
 describe("a markdown document's listen band", () => {
   test("stands under its masthead", () => {
-    expect(templateOf(body)).toContain('<ArtifactListen v-if="files.head.length > 0" :sounds="files.head" :address="props.address" />');
+    expect(templateOf(body)).toContain('<ArtifactListen v-if="sounds.length > 0" :sounds="sounds" :address="props.address" />');
     expect(templateOf(body)).not.toContain("<AudioPlayer");
   });
 

@@ -21,7 +21,18 @@
   <Teleport v-for="block in blocks" :key="block.key" :to="block.place">
     <ArtifactFold v-if="block.block.kind === 'fold'" :label="block.block.label" :html="block.block.html" />
     <ArtifactGallery v-else-if="block.block.kind === 'gallery'" :slides="block.block.slides" />
-    <ArtifactMap v-else :query="block.block.query" />
+    <ArtifactMap v-else-if="block.block.kind === 'map'" :query="block.block.query" />
+    <template v-else-if="props.kept">
+      <ArtifactFile
+        v-for="file in filesNamed(block.block.href)"
+        :key="file.id"
+        :attachment="file"
+        :attachments="props.kept.attachments"
+        :address="props.kept.address"
+        :opens="props.kept.opens"
+        @pictures="emit('pictures', $event)"
+      />
+    </template>
   </Teleport>
 
   <!-- The source a footnote mark cites, brought forward (docs/artifact.md, "How a document is drawn"): over the mark
@@ -57,6 +68,7 @@ import { useDarkScheme } from "bmo-ui/app/domain/scheme";
 import { useI18n } from "vue-i18n";
 
 import { copyText } from "../domain/copy";
+import { keptFile } from "../domain/document-view";
 import { footnoteJumps } from "../domain/footnote-jumps";
 import { backMarkAt, citeId, entryId, markAt, sourceOf } from "../domain/footnotes";
 import { FINDING_BLOCK_PLACES, findingBlock } from "../domain/finding-blocks";
@@ -67,6 +79,8 @@ import { changeInPlace, rememberBlocks } from "../domain/text-changes";
 import type { FindingBlock } from "../domain/finding-blocks";
 import type { ImageSource } from "../domain/finding-markdown";
 import type { MarkSource } from "../domain/footnotes";
+import type { PictureRun } from "../../shared/document-pictures";
+import type { ArtifactAttachment } from "../../shared/types";
 
 // One finding's text, standing as the formatting it was written for (`docs/layout.md`, "The console
 // plugin bundle"). The read API has already turned its structure lines into markdown; how that
@@ -79,6 +93,12 @@ interface Props {
   // Where the files of the document the finding belongs to are served, for a picture or a link that
   // names one by its name.
   files?: ImageSource;
+  // Those files themselves, for the card drawn where the text links one.
+  kept?: {
+    attachments: readonly ArtifactAttachment[];
+    address: (attachment: ArtifactAttachment, download?: boolean) => string;
+    opens: ((attachment: ArtifactAttachment) => string | null) | null;
+  } | null;
   // The mark each heading takes, in the order they stand, so the contents beside the text can steer
   // to one.
   slugs?: readonly string[];
@@ -90,8 +110,8 @@ defineOptions({ inheritAttrs: false });
 
 const props = defineProps<Props>();
 
-// The formatted text has been put on the page, with the element that holds it.
-const emit = defineEmits<{ rendered: [element: HTMLElement] }>();
+// The formatted text has been put on the page, with the element that holds it; a picture was pressed on a file's card.
+const emit = defineEmits<{ rendered: [element: HTMLElement]; pictures: [run: PictureRun] }>();
 const shown = useTemplateRef<HTMLElement>("shown");
 
 // A diagram or a chart in the text is drawn, and a code block coloured, in the theme the text stands in.
@@ -170,7 +190,14 @@ watch(
   { flush: "post", immediate: true }
 );
 
-// The blocks — a fold, a gallery, a map — stand in the text as places the reading left, each filled
+// The one file a place names, or none where the document keeps no such file.
+function filesNamed(href: string): ArtifactAttachment[] {
+  const file = keptFile(props.kept?.attachments ?? [], href);
+
+  return file === null ? [] : [file];
+}
+
+// The blocks — a fold, a gallery, a map, a kept file — stand in the text as places the reading left, each filled
 // with its component once the text is on the page: what the reading wrote into a place is read off it
 // and cleared, and the component is teleported in. The places live in the text's own HTML, which the
 // next rendering replaces whole, so the blocks are let go before that happens. A text changed in place keeps the

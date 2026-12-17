@@ -29,7 +29,7 @@ describe("a finding's text", () => {
   });
 
   test("says when its formatted form is on the page, with the element that holds it", () => {
-    expect(script).toContain("defineEmits<{ rendered: [element: HTMLElement] }>()");
+    expect(script).toContain("defineEmits<{ rendered: [element: HTMLElement]; pictures: [run: PictureRun] }>()");
     expect(script).toContain('emit("rendered", root)');
   });
 
@@ -67,6 +67,13 @@ describe("a finding's text", () => {
     expect(template).toContain("<ArtifactFold ");
     expect(template).toContain("<ArtifactGallery ");
     expect(template).toContain("<ArtifactMap ");
+  });
+
+  test("draws a kept file's card into its place, and hands a picture pressed on one up", () => {
+    expect(template).toContain('v-for="file in filesNamed(block.block.href)"');
+    expect(template).toContain("<ArtifactFile");
+    expect(template).toContain("@pictures=\"emit('pictures', $event)\"");
+    expect(script).toContain("keptFile(props.kept?.attachments ?? [], href)");
   });
 
   // A footnote mark brings its source forward as a wiki's footnotes do: over the mark in the library's popover, above

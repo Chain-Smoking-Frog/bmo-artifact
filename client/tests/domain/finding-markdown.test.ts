@@ -254,6 +254,58 @@ describe("a finding, as the read API answers it", () => {
   });
 });
 
+describe("a file the document keeps, linked in its body", () => {
+  const files = (href: string): string | null => ({ "plan.docx": "/a/1", "out/plan.docx": "/a/1", "voice.ogg": "/a/2", "notes.txt": "/a/3" })[href] ?? null;
+  const place = (name: string) => `<div class="finding-file" data-file-href="${name}"></div>`;
+  const places = (html: string) => html.match(/class="finding-file"/g)?.length ?? 0;
+
+  test("takes its place after the paragraph that links it, the link left in the words, in the order linked", () => {
+    const html = findingHtml(t, "Hear [the voice](voice.ogg) and read [the plan](plan.docx).\n\nAfter.", { files });
+
+    expect(html).toContain(`<p>Hear <a href="/a/2">the voice</a> and read <a href="/a/1">the plan</a>.</p>\n${place("voice.ogg")}${place("plan.docx")}<p>After.</p>`);
+  });
+
+  test("takes its place at the end of the list item that links it, before the next item", () => {
+    const html = findingHtml(t, "- [the plan](plan.docx) for the quarter\n- nothing kept", { files });
+
+    expect(html).toContain(`<li><a href="/a/1">the plan</a> for the quarter${place("plan.docx")}</li>\n<li>nothing kept</li>`);
+  });
+
+  test("stands in the item that links it where a list is loose or nested", () => {
+    const loose = findingHtml(t, "- [the plan](plan.docx)\n\n- [the voice](voice.ogg)", { files });
+    const nested = findingHtml(t, "- [the plan](plan.docx)\n  - [the voice](voice.ogg)\n- last", { files });
+
+    expect(loose).toMatch(/<li>[^]*?href="\/a\/1"[^]*?data-file-href="plan\.docx"><\/div><\/li>/);
+    expect(places(loose)).toBe(2);
+    expect(nested).toContain(`${place("voice.ogg")}</li>\n</ul>\n${place("plan.docx")}</li>\n<li>last</li>`);
+  });
+
+  test("takes one place, where it is first linked, however the later links name it", () => {
+    const html = findingHtml(t, "[the plan](plan.docx)\n\n[the plan again](out/plan.docx)\n\n- [and again](plan.docx)", { files });
+
+    expect(places(html)).toBe(1);
+    expect(html).toContain(`</p>\n${place("plan.docx")}<p>`);
+    expect(html.match(/href="\/a\/1"/g)).toHaveLength(3);
+  });
+
+  test("takes no place from a table, a heading or a fold, and takes it where a paragraph links it later", () => {
+    const body = "## [the voice](voice.ogg)\n\n| File |\n| --- |\n| [the plan](plan.docx) |\n\n::: fold More\n[notes](notes.txt)\n:::\n";
+
+    expect(places(findingHtml(t, body, { files }))).toBe(0);
+
+    const later = findingHtml(t, `${body}\nSee [the plan](plan.docx) and [notes](notes.txt).`, { files });
+
+    expect(places(later)).toBe(2);
+    expect(later).toContain(`</p>\n${place("plan.docx")}${place("notes.txt")}`);
+  });
+
+  test("takes no place for a picture the body draws or a link to the web", () => {
+    const html = findingHtml(t, "![the plan](plan.docx) and [a page](https://example.com/notes.txt)", { files });
+
+    expect(places(html)).toBe(0);
+  });
+});
+
 describe("strong words in Korean", () => {
   test("close on a bracket that a particle follows", () => {
     const html = findingHtml(t, `only **「one picture」**${GWA} **「the math box」**${MAN} are read.`);

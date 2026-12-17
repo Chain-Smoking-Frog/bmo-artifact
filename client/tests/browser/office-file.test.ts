@@ -6,8 +6,8 @@ import type { BrowserContext, Route } from "playwright-core";
 import type { ArtifactAttachment, ArtifactDocument, ArtifactKind } from "../../shared/types";
 import type { Screen } from "./screen";
 
-// An office file a document keeps, opened from its row in the office engine's page (`docs/artifact.md`, "Office
-// files"), driven in Chromium at a phone's width against a stand-in of the service: the row's open button leads to
+// A document's kept files drawn where its body links them (`docs/artifact.md`, "A file in the body"), and an
+// office file among them opened from its row in the office engine's page ("Office files"), driven in Chromium at a phone's width against a stand-in of the service: the row's open button leads to
 // the file's own screen, which posts the reader's token into its frame, never into an address, keeps a skeleton
 // over the frame until the engine's page says it stands, answers that page, and keeps its row of back, name and
 // download to one row's height. Skipped where the browser playwright-core pins is not on the machine.
@@ -18,7 +18,7 @@ const STANDING_MS = 300_000;
 const STEP_MS = 40_000;
 const DRIVING_MS = 240_000;
 
-const PHONE = { viewport: { width: 360, height: 780 }, touch: true, isMobile: true };
+const PHONE = { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true };
 const TOKEN = "office-token";
 
 const KIND: ArtifactKind = { name: "record", description: "A record", hosted: false, contentsDepth: 2, icon: "description-outline" };
@@ -33,7 +33,7 @@ const DOCUMENT: ArtifactDocument = {
   ownerUnit: null,
   labels: {},
   description: null,
-  attachmentCount: 2,
+  attachmentCount: 3,
   hasPicture: false,
   createdAt: 1_790_000_000_000,
   changedAt: 1_790_000_000_000
@@ -41,8 +41,22 @@ const DOCUMENT: ArtifactDocument = {
 
 const FILES: ArtifactAttachment[] = [
   { id: 7, documentId: 42, name: "A rather long quarter plan name for the narrow screen.docx", kind: "file", mediaType: "application/octet-stream", byteCount: 2_048, role: null, createdAt: 1_790_000_000_000 },
-  { id: 8, documentId: 42, name: "notes.txt", kind: "file", mediaType: "application/octet-stream", byteCount: 12, role: null, createdAt: 1_790_000_000_000 }
+  { id: 8, documentId: 42, name: "notes.txt", kind: "text", mediaType: "text/plain", byteCount: 12, role: null, createdAt: 1_790_000_000_000 },
+  { id: 9, documentId: 42, name: "floor.png", kind: "image", mediaType: "image/png", byteCount: 68, role: null, createdAt: 1_790_000_000_000 }
 ] as ArtifactAttachment[];
+
+const BODY = `The plan for the quarter:
+
+- [the quarter plan](<${FILES[0]!.name}>) as filed
+
+What was said is in [the notes](notes.txt).
+
+Its rooms are on [the floor plan](floor.png).
+
+The end.
+`;
+
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 // The engine's page as the stand-in answers it: it says its frame stands, and writes down the screen's answer.
 const ENGINE_PAGE = `<!doctype html><html><body><p>editor</p><script>
@@ -67,9 +81,11 @@ async function standBehind(context: BrowserContext, origin: string): Promise<voi
     if (path === "/label-values" || path === "/shares") return json(route, none);
     if (path === "/office/formats") return json(route, { edit: ["docx"], view: [] });
     if (path === `/documents/${DOCUMENT.id}`) return json(route, DOCUMENT);
-    if (path === `/documents/${DOCUMENT.id}/content`) return route.fulfill({ status: 200, contentType: "text/markdown", body: "Words." });
+    if (path === `/documents/${DOCUMENT.id}/content`) return route.fulfill({ status: 200, contentType: "text/markdown", body: BODY });
     if (path === `/documents/${DOCUMENT.id}/attachments`) return json(route, { items: FILES, more: false });
     if (path === `/documents/${DOCUMENT.id}/references`) return json(route, none);
+    if (path === `/documents/${DOCUMENT.id}/attachments/8`) return route.fulfill({ status: 200, contentType: "text/plain", body: "Said aloud.\n" });
+    if (path === `/documents/${DOCUMENT.id}/attachments/9`) return route.fulfill({ status: 200, contentType: "image/png", body: PIXEL });
     if (path === `/documents/${DOCUMENT.id}/attachments/7/office` && request.method() === "POST") {
       return json(route, { action: `${origin}/relay/artifact/office/editor/browser/x/cool.html?WOPISrc=source`, accessToken: TOKEN, accessTokenTtl: 1_790_000_000_000, editable: true });
     }
@@ -118,7 +134,7 @@ describe.skipIf(!ready)("an office file opened from its document", () => {
 
         // The file's row keeps its long name, size, open and download on one line inside the phone's width.
         const row = await open.evaluate((button) => {
-          const line = button.closest("li > div") as HTMLElement;
+          const line = button.closest("[data-kept-file-row]") as HTMLElement;
           const buttons = [...line.querySelectorAll("a, button")].map((each) => each.getBoundingClientRect());
 
           return {
@@ -132,6 +148,32 @@ describe.skipIf(!ready)("an office file opened from its document", () => {
         expect(row.overflows).toBe(false);
         expect(row.oneLine).toBe(true);
         expect(row.right).toBeLessThanOrEqual(row.width);
+
+        // Each card stands where the body links its file: in the list item, and right under each paragraph, with no
+        // list of files after the body.
+        await page.getByText("Said aloud.").waitFor();
+
+        const stands = await page.evaluate(() => {
+          const names = (element: Element | null) => [...(element?.querySelectorAll("[data-kept-file-row] span[title]") ?? [])].map((span) => span.getAttribute("title"));
+          const paragraph = (words: string) => [...document.querySelectorAll(".markdown--finding > p")].find((p) => p.textContent?.includes(words));
+
+          return {
+            cards: document.querySelectorAll("[data-kept-file]").length,
+            item: names(document.querySelector(".markdown--finding li")),
+            notes: names(paragraph("What was said")?.nextElementSibling ?? null),
+            floor: names(paragraph("Its rooms")?.nextElementSibling ?? null),
+            last: document.querySelector("article")?.lastElementChild?.classList.contains("markdown--finding"),
+            overflows: document.documentElement.scrollWidth > window.innerWidth
+          };
+        });
+
+        expect(stands).toEqual({ cards: 3, item: [FILES[0]!.name], notes: ["notes.txt"], floor: ["floor.png"], last: true, overflows: false });
+
+        // A picture's card opens it whole, and the back gesture puts the viewer away.
+        await page.locator("[data-attachment-picture]").tap();
+        await page.getByRole("dialog").waitFor();
+        await page.goBack();
+        await page.getByRole("dialog").waitFor({ state: "detached" });
 
         await open.click();
         await page.waitForURL("**/artifact/files/42/7");

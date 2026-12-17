@@ -25,7 +25,8 @@ import type { RendererThis, Token, TokenizerAndRendererExtension, Tokens } from 
 // and a picture is a picture only where the caller hands an address for it — the console's
 // own copy of a picture the record holds, or a file the document keeps by its name; anything it does
 // not answer for stands as a link, so a line of somebody else's text never makes the reader's
-// browser call a server of its choosing.
+// browser call a server of its choosing. A paragraph or a list item linking a kept file is followed by
+// that file's place, where the screen draws the file's card (`docs/artifact.md`, "A file in the body").
 //
 // Nothing in here may be reached from the server: DOMPurify cleans against a real document and there
 // is none on the server, and every screen renders there as well. So the module is asked for with a
@@ -271,6 +272,12 @@ let findingImages: ImageSource = () => null;
 let findingFiles: ImageSource = () => null;
 let findingSlugs: readonly string[] = [];
 let slugsTaken = 0;
+// The kept files linked in the block being read, each by its target and where it is served; those given a
+// place already, since a file stands once, where it is first named; and whether a fold is being read, whose
+// HTML the screen draws as it stands, so no place in it is filled.
+let namedFiles: { href: string; served: string }[] = [];
+let placedFiles = new Set<string>();
+let folded = false;
 // The marks the finding being read carries a source entry for, and those already drawn in its text,
 // whose first place the entry's mark leads back to.
 let findingEntries = new Set<string>();
@@ -379,6 +386,35 @@ function captionLine(words: string): string {
   return words === "" ? "" : `<span class="markdown-caption">${escapeHtml(words)}</span>`;
 }
 
+// A block read apart from the one around it: what it draws, and the kept files linked in it.
+function apart(draw: () => string): { html: string; named: typeof namedFiles } {
+  const around = namedFiles;
+
+  namedFiles = [];
+
+  const html = draw();
+  const named = namedFiles;
+
+  namedFiles = around;
+
+  return { html, named };
+}
+
+// The places of the kept files a block links, in the order it links them.
+function filePlaces(named: typeof namedFiles): string {
+  if (folded) return "";
+
+  return named
+    .map(({ href, served }) => {
+      if (placedFiles.has(served)) return "";
+
+      placedFiles.add(served);
+
+      return `<div class="finding-file" data-file-href="${escapeHtml(href)}"></div>`;
+    })
+    .join("");
+}
+
 // The server's blocks, each drawn as a place the screen fills in with its own component once the
 // text is on the page: a fold with its label and its body, a gallery with its slides, and a place's
 // map with what it is found by. Until then a fold stands open and a gallery as its pictures one under
@@ -413,7 +449,13 @@ const findingBlock: TokenizerAndRendererExtension = {
       return `<div class="finding-gallery" data-slides="${escapeHtml(JSON.stringify(slides))}">${pictures.map((picture) => this.parser.parseInline([picture])).join("")}</div>`;
     }
 
-    return `<div class="finding-fold" data-fold-label="${escapeHtml(token.label as string)}"><div class="finding-fold-body">${this.parser.parse(tokens)}</div></div>`;
+    folded = true;
+
+    const body = this.parser.parse(tokens);
+
+    folded = false;
+
+    return `<div class="finding-fold" data-fold-label="${escapeHtml(token.label as string)}"><div class="finding-fold-body">${body}</div></div>`;
   }
 };
 
@@ -425,7 +467,15 @@ const findings = new Marked({
   tokenizer: { emStrong: koreanStrong, url: sentenceUrl },
   renderer: {
     html: ({ text }) => escapeHtml(text),
-    table: scrollingTable,
+    // A table and a heading have no room for a file's card, so a file linked in one stays a link.
+    table(token) {
+      return apart(() => scrollingTable.call(this, token)).html;
+    },
+    paragraph(token) {
+      const { html, named } = apart(() => Renderer.prototype.paragraph.call(this as unknown as Renderer, token));
+
+      return html + filePlaces(named);
+    },
     code: copyableCode,
     // A finding is plain text, where a tilde is a range and never a strike.
     del: ({ raw }) => escapeHtml(raw),
@@ -433,7 +483,7 @@ const findings = new Marked({
     // finds the heading here. The marks are consumed in the order the headings stand, and a heading
     // with no words takes none — which is exactly the heading the contents skipped.
     heading({ tokens, depth }) {
-      const inside = this.parser.parseInline(tokens);
+      const inside = apart(() => this.parser.parseInline(tokens)).html;
       const words = this.parser.parseInline(tokens, this.parser.textRenderer).trim();
       const slug = words === "" ? undefined : findingSlugs[slugsTaken++];
 
@@ -441,20 +491,26 @@ const findings = new Marked({
     },
     // A source entry stands where its mark leads, and says which mark it is the source of.
     listitem(item) {
-      const html = Renderer.prototype.listitem.call(this as unknown as Renderer, item);
+      const { html: drawn, named } = apart(() => Renderer.prototype.listitem.call(this as unknown as Renderer, item));
+      const places = filePlaces(named);
+      const html = drawn.replace(/<\/li>\n$/, () => `${places}</li>\n`);
       const name = entryOf(item);
 
       return name === null ? html : html.replace(/^<li>/, `<li id="${escapeHtml(entryId(name))}" data-source="${escapeHtml(name)}">`);
     },
     // A footnote mark written as a link to its mark is drawn as a bare one is. A link naming one of the
-    // document's own files goes to where that file is served.
+    // document's own files goes to where that file is served, and names it to the block it stands in.
     link({ href, text, tokens }) {
       const mark = FOOTNOTE_HREF.exec(href);
 
       if (mark === null) {
         const file = findingFiles(href);
 
-        return file === null ? false : `<a href="${escapeHtml(file)}">${this.parser.parseInline(tokens)}</a>`;
+        if (file === null) return false;
+
+        namedFiles.push({ href, served: file });
+
+        return `<a href="${escapeHtml(file)}">${this.parser.parseInline(tokens)}</a>`;
       }
 
       return textMark(decodeURIComponent(mark[1] ?? ""), href, text);
@@ -484,6 +540,9 @@ export function findingHtml(t: Translate, markdown: string, sources: FindingSour
   findingSlugs = sources.slugs ?? [];
   slugsTaken = 0;
   marksDrawn = new Set();
+  namedFiles = [];
+  placedFiles = new Set();
+  folded = false;
 
   try {
     const tokens = findings.lexer(markdown);

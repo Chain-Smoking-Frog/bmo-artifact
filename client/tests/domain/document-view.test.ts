@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { activeEntry, bodyWithoutRepeatedTitle, categoryFilter, categoryOf, contentsOf, fileAddresses, filesAround, headSounds, hostInitial, hostOf, instructionOf, keptNames, kindOf, labelsBesideInstruction, lacksOf, languageOf, numberText, STANDING_CATEGORIES, textPreview } from "../../app/domain/document-view";
+import { activeEntry, bodyWithoutRepeatedTitle, categoryFilter, categoryOf, contentsOf, fileAddresses, headSounds, hostInitial, hostOf, instructionOf, keptFile, keptNames, kindOf, labelsBesideInstruction, lacksOf, languageOf, numberText, STANDING_CATEGORIES, textPreview } from "../../app/domain/document-view";
 
 import type { ArtifactAttachment } from "../../shared/types";
 
@@ -110,19 +110,20 @@ describe("a body drawn under its title", () => {
 });
 
 describe("a document's files", () => {
-  test("stand where a reader meets them: a head sound first, every other file after the body, a picture the body draws among them", () => {
-    const files = [attachment(1, "voice.mp3", "audio", "head"), attachment(2, "plan.png", "image"), attachment(3, "notes.txt", "text"), attachment(4, "song.mp3", "audio")];
-    const split = filesAround(files);
-
-    expect(split.head.map((one) => one.id)).toEqual([1]);
-    expect(split.after.map((one) => one.id)).toEqual([2, 3, 4]);
-  });
-
   test("are found by the names they are kept under", () => {
     const address = fileAddresses([attachment(7, "plan v2.png", "image"), attachment(8, "plan v2.png", "image")], (one) => `/files/${one.id}`);
 
     expect(address("plan%20v2.png")).toBe("/files/7");
     expect(address("elsewhere.png")).toBeNull();
+  });
+
+  test("are read off a target as the file itself, the first of two that share a name, and none where no file has it", () => {
+    const files = [attachment(7, "plan v2.png", "image"), attachment(8, "plan v2.png", "image"), attachment(9, "notes.txt", "text")];
+
+    expect(keptFile(files, "plan%20v2.png")).toBe(files[0]!);
+    expect(keptFile(files, "out/notes.txt")).toBe(files[2]!);
+    expect(keptFile(files, "https://example.com/notes.txt")).toBeNull();
+    expect(keptFile(files, "elsewhere.png")).toBeNull();
   });
 
   test("are found by a path ending in the names they are kept under, and never by a web address", () => {
@@ -154,7 +155,6 @@ describe("the listen band", () => {
     expect(labels[0]).not.toBeNull();
     expect(labels[0]).not.toBe("English");
     expect(labels[1]).toBe("English");
-    expect(filesAround(files).after.map((one) => one.id)).toEqual([3]);
   });
 
   test("is empty for a document with no sound marked for its head", () => {

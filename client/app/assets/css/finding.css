@@ -173,7 +173,8 @@
 .markdown.markdown--finding .markdown-table,
 .markdown.markdown--finding .finding-fold,
 .markdown.markdown--finding .finding-gallery,
-.markdown.markdown--finding .finding-map {
+.markdown.markdown--finding .finding-map,
+.markdown.markdown--finding .finding-file {
   margin: 1rem 0;
 }
 
@@ -215,6 +216,15 @@
 
 .markdown.markdown--finding li {
   margin: 0.25rem 0;
+}
+
+.markdown.markdown--finding li > .finding-file {
+  margin: 0.5rem 0;
+}
+
+/* A kept file's controls are the console's own, never links in the words. */
+.markdown.markdown--finding .finding-file a {
+  color: var(--ui-text);
 }
 
 .markdown.markdown--finding hr {

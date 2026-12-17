@@ -132,7 +132,7 @@ async function standBehind(context: BrowserContext, standing: Standing): Promise
 
     if (rest === "/document") return json(route, DOCUMENT);
     if (rest === "/kind") return json(route, KIND);
-    if (rest === "/content") return route.fulfill({ status: 200, contentType: "text/markdown", body: "# Guarded record\n\nThe guarded text." });
+    if (rest === "/content") return route.fulfill({ status: 200, contentType: "text/markdown", body: "# Guarded record\n\nThe guarded text.\n\nFiled with [its notes](notes.bin)." });
     if (rest === "/attachments") return json(route, { items: [ATTACHMENT], more: false });
     if (rest === "/references") return json(route, none);
     if (rest === "/events") return route.fulfill({ status: 200, contentType: "text/event-stream", body: "" });
@@ -250,6 +250,8 @@ for (const width of WIDTHS) {
           expect(reads.length).toBeGreaterThan(0);
           expect(reads.every((one) => one.startsWith(`/shares/${PASS}/`))).toBe(true);
           expect(reads.some((one) => one.startsWith(`/shares/${PASS}/events`))).toBe(true);
+
+          await page.locator("[data-kept-file]").waitFor();
 
           const addresses = await page.locator("a[href*='/attachments/']").evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
 

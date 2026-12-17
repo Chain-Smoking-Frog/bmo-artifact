@@ -1,8 +1,8 @@
 <template>
   <!-- A document's text in the document design (docs/artifact.md, "How a document is drawn"): the
        masthead — its kind over its title, what its translation says of itself, a rule in the ink closing
-       it — then the sounds marked to be heard at its head, its body, and the other files it keeps after
-       that. The reading width is the text's own, so the gutter stands outside it. -->
+       it — then the sounds marked to be heard at its head and its body, which holds each other file it
+       keeps where it names it. The reading width is the text's own, so the gutter stands outside it. -->
   <div class="w-full min-w-0 p-4 sm:p-6" data-document-pictures @click="onPress">
     <article class="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-8">
       <header class="artifact-masthead flex flex-col gap-4 pb-6">
@@ -45,13 +45,11 @@
       </header>
 
       <!-- A sound marked for the head is heard before the text is read, so it stands under the
-           masthead rather than among the files after the body. -->
-      <ArtifactListen v-if="files.head.length > 0" :sounds="files.head" :address="props.address" />
+           masthead rather than in the body. -->
+      <ArtifactListen v-if="sounds.length > 0" :sounds="sounds" :address="props.address" />
 
       <p v-if="props.markdown.trim() === ''" class="text-sm text-muted">{{ $t("artifact.status.empty") }}</p>
-      <ArtifactText v-else :markdown="props.markdown" :files="named" :slugs="props.slugs" />
-
-      <ArtifactAttachments v-if="files.after.length > 0" :attachments="files.after" :address="props.address" :opens="props.opens" @pictures="showPictures" />
+      <ArtifactText v-else :markdown="props.markdown" :files="named" :kept="kept" :slugs="props.slugs" @pictures="showPictures" />
     </article>
 
     <ArtifactPictureViewer ref="viewer" :title="props.title" />
@@ -64,7 +62,7 @@ import { useI18n } from "vue-i18n";
 import { DOCUMENT_PALETTE } from "../../shared/document-design";
 import { VIEWER_PICTURES } from "../../shared/document-pictures";
 import { plainPress, pressedPictures } from "../domain/document-pictures";
-import { PENDING_LABEL, fileAddresses, filesAround } from "../domain/document-view";
+import { PENDING_LABEL, fileAddresses, headSounds } from "../domain/document-view";
 
 import type { BarAction } from "bmo-ui/app/domain/tabs";
 import type { PictureRun } from "../../shared/document-pictures";
@@ -132,9 +130,10 @@ const labelLine = computed(() =>
 );
 
 // A picture or a link in the body may name one of the document's files by its name, or by a path ending
-// in it; a picture the body draws that way still stands among the files, small, so it can be saved.
+// in it; the body draws a linked file's card where it links it.
 const named = computed(() => fileAddresses(props.attachments, (attachment) => props.address(attachment)));
-const files = computed(() => filesAround(props.attachments));
+const kept = computed(() => ({ attachments: props.attachments, address: props.address, opens: props.opens }));
+const sounds = computed(() => headSounds(props.attachments));
 
 // The document's colours, in the scheme the console stands in, and the pointer that says a picture
 // opens whole.
@@ -158,7 +157,7 @@ function onPress(event: MouseEvent): void {
   viewer.value?.show(run);
 }
 
-// A picture pressed among the files opens whole among the pictures the files hold.
+// A picture pressed on a file's card opens whole among the pictures the files hold.
 function showPictures(run: PictureRun): void {
   viewer.value?.show(run);
 }

@@ -5,8 +5,7 @@ import type { ArtifactAttachment, ArtifactDocument, ArtifactKind } from "../../s
 
 // How the document screens read what the service answers: a document's kind in the catalogue, its
 // category, number and progress, its contents out of its headings, its body drawn under its title without the
-// title said again at the body's head, the files its body names and the ones that stand after it, and the
-// sounds heard at its head.
+// title said again at the body's head, the files its body names, and the sounds heard at its head.
 
 /** The kind a document's word names in the catalogue; null while the catalogue is unread. */
 export function kindOf(kinds: readonly ArtifactKind[], name: string | null | undefined): ArtifactKind | null {
@@ -199,25 +198,23 @@ export function keptNames(href: string): string[] {
   return last === target || last === "" || isAddress(target) ? [target] : [target, last];
 }
 
-/**
- * Where each file a document keeps is served, by the name it is kept under, for a target that names it as
- * `keptNames` reads one; the first of two that share one.
- */
-export function fileAddresses(attachments: readonly ArtifactAttachment[], address: (attachment: ArtifactAttachment) => string): (href: string) => string | null {
-  const byName = new Map<string, string>();
+/** The kept file a target names as `keptNames` reads it; the first of two that share a name, null where none is. */
+export function keptFile(attachments: readonly ArtifactAttachment[], href: string): ArtifactAttachment | null {
+  for (const name of keptNames(href)) {
+    const found = attachments.find((one) => one.name === name);
 
-  for (const attachment of attachments) {
-    if (!byName.has(attachment.name)) byName.set(attachment.name, address(attachment));
+    if (found !== undefined) return found;
   }
 
+  return null;
+}
+
+/** Where each file a document keeps is served, for a target that names it as `keptFile` reads one. */
+export function fileAddresses(attachments: readonly ArtifactAttachment[], address: (attachment: ArtifactAttachment) => string): (href: string) => string | null {
   return (href) => {
-    for (const name of keptNames(href)) {
-      const found = byName.get(name);
+    const file = keptFile(attachments, href);
 
-      if (found !== undefined) return found;
-    }
-
-    return null;
+    return file === null ? null : address(file);
   };
 }
 
@@ -261,17 +258,6 @@ export function headSounds(attachments: readonly ArtifactAttachment[]): Artifact
   const told = new Set(heads.flatMap((one) => spokenIn(one.name)?.rest ?? []));
 
   return sounds.filter((one) => one.role === "head" || told.has(spokenIn(one.name)?.rest ?? ""));
-}
-
-/**
- * The files a document keeps, split as a reader meets them (`docs/artifact.md`, "The files after the
- * body"): the sounds heard at its head, and every other file after the body, a picture the body draws
- * by its name among them so it can be saved.
- */
-export function filesAround(attachments: readonly ArtifactAttachment[]): { head: ArtifactAttachment[]; after: ArtifactAttachment[] } {
-  const head = headSounds(attachments);
-
-  return { head, after: attachments.filter((one) => !head.includes(one)) };
 }
 
 /** How many lines of an attached text its preview shows. */

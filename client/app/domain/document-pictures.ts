@@ -12,7 +12,7 @@ import type { ArtifactAttachment } from "../../shared/types";
 
 // A document's pictures as the viewer walks them (`docs/artifact.md`, "Pictures open whole"): every
 // picture the document draws on the screen that the shared rule lets open, in the order they stand, or,
-// pressed among the files after the body, every picture among those files, in the order they were kept.
+// pressed on a kept file's card, every picture among the document's files, in the order they were kept.
 
 // The web address a document's picture was found at, which a picture the console shows from its own
 // copy carries beside it, and null for one the document names by a kept file's name.
