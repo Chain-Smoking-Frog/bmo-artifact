@@ -331,20 +331,21 @@ fn content() -> ArtifactTool {
 
 crate::tool!(content);
 
-// A picture attached to a markdown document is one its body draws (`docs/api.md`, "The harness plugin"): the
-// body as filed is read first, and a picture it draws by no picture of that name is refused before anything is
-// attached. A page's files and a file that is no picture are held to nothing here, and content the route would
-// refuse is left to the route.
-async fn drawn_by_its_body(client: &ArtifactClient, input: &AttachInput) -> Result<(), ToolFailure> {
+// A file attached to a markdown document stands in its body (`docs/api.md`, "The harness plugin"): the body as
+// filed is read first, and a picture it does not draw, or another file it neither links nor draws, is refused
+// before anything is attached. A page's files and a `head` file are held to nothing here, and content the route
+// would refuse is left to the route.
+async fn stands_in_its_body(client: &ArtifactClient, input: &AttachInput) -> Result<(), ToolFailure> {
+  if input.attachment.role.as_deref().is_some_and(|role| role.trim() == "head") {
+    return Ok(());
+  }
+
   let name = input.attachment.name.as_str();
   let Ok(bytes) = STANDARD.decode(input.attachment.content.trim()) else {
     return Ok(());
   };
 
-  if attachment_kind(&bytes[..bytes.len().min(SNIFF_BYTES)], name).0 != "image" {
-    return Ok(());
-  }
-
+  let picture = attachment_kind(&bytes[..bytes.len().min(SNIFF_BYTES)], name).0 == "image";
   let document = client.document(input.document_id).await?;
 
   if kind(Some(&document.kind)).hosted() {
@@ -358,14 +359,14 @@ async fn drawn_by_its_body(client: &ArtifactClient, input: &AttachInput) -> Resu
     width: None,
   };
   let body = client.content(input.document_id, &asked).await?;
-  let left = left_out(&String::from_utf8_lossy(&body.bytes), [name]);
+  let left = left_out(&String::from_utf8_lossy(&body.bytes), [(name, picture)]);
 
   if left.is_empty() {
     return Ok(());
   }
 
   Err(ToolFailure::Arguments(format!(
-    "{}, so nothing was attached; rewrite the body to draw it, then attach it",
+    "{}, so nothing was attached; rewrite the body to name it there, then attach it",
     left_out_refusal(&left)
   )))
 }
@@ -376,7 +377,7 @@ fn attach() -> ArtifactTool {
     "Attach a file to a document.",
     "POST /documents/{documentId}/attachments",
     |client, input: AttachInput| async move {
-      drawn_by_its_body(&client, &input).await?;
+      stands_in_its_body(&client, &input).await?;
 
       Ok::<Attachment, ToolFailure>(client.attach(input.document_id, &input.attachment).await?)
     },

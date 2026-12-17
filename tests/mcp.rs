@@ -248,7 +248,7 @@ fn picture() -> String {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_picture_the_body_does_not_draw_is_refused_by_the_attach_tool_and_one_it_draws_is_attached() {
+async fn a_file_the_body_names_nowhere_is_refused_by_the_attach_tool_and_one_it_names_is_attached() {
   let service = Service::new().await;
   let address = service.listening().await;
   let answers = tokio::task::spawn_blocking(move || {
@@ -262,34 +262,39 @@ async fn a_picture_the_body_does_not_draw_is_refused_by_the_attach_tool_and_one_
     let filed = call(
       2,
       "artifact_file",
-      json!({ "body": { "kind": "record", "title": "A report", "body": "The plan:\n\n![The plan](plan.png)\n", "actorName": "tester", "labels": {} } }),
+      json!({ "body": { "kind": "record", "title": "A report", "body": "The plan:\n\n![The plan](plan.png)\n\nThe site as [read aloud](<site%20notes.ogg>).\n", "actorName": "tester", "labels": {} } }),
     );
     let id = filed["structuredContent"]["id"].clone();
     let attach = |name: &str, media: &str, content: String| json!({ "documentId": id, "name": name, "mediaType": media, "content": content });
+    let sound = || "T2dnUwAC".to_owned();
+    let mut head = attach("narration.ogg", "audio/ogg", sound());
+    head["role"] = json!("head");
     let undrawn = call(3, "artifact_attach", attach("other.png", "image/png", picture()));
     let drawn = call(4, "artifact_attach", attach("plan.png", "image/png", picture()));
-    let notes = call(5, "artifact_attach", attach("notes.txt", "text/plain", "Tm90ZXMuCg==".to_owned()));
+    let unlinked = call(5, "artifact_attach", attach("other.ogg", "audio/ogg", sound()));
+    let linked = call(6, "artifact_attach", attach("site notes.ogg", "audio/ogg", sound()));
+    let heard = call(7, "artifact_attach", head);
 
-    (undrawn, drawn, notes)
+    (undrawn, drawn, unlinked, linked, heard)
   })
   .await
   .expect("the harness ran");
-  let (undrawn, drawn, notes) = answers;
+  let (undrawn, drawn, unlinked, linked, heard) = answers;
 
   assert_eq!(undrawn["isError"], true, "{undrawn}");
-  assert!(undrawn.to_string().contains("draws no picture named other.png"), "{undrawn}");
+  assert!(undrawn.to_string().contains("draws or links no file named other.png"), "{undrawn}");
   assert_eq!(drawn["structuredContent"]["name"], "plan.png", "{drawn}");
-  assert_eq!(
-    notes["structuredContent"]["name"], "notes.txt",
-    "a file that is no picture is attached: {notes}"
-  );
+  assert_eq!(unlinked["isError"], true, "{unlinked}");
+  assert!(unlinked.to_string().contains("draws or links no file named other.ogg"), "{unlinked}");
+  assert_eq!(linked["structuredContent"]["name"], "site notes.ogg", "{linked}");
+  assert_eq!(heard["structuredContent"]["name"], "narration.ogg", "a head sound is attached: {heard}");
 
   let kept: Value = service.call(reqwest::Method::GET, "/documents/1/attachments", None).await.json();
 
   assert_eq!(
     kept["items"].as_array().map(Vec::len),
-    Some(2),
-    "the refused picture was not attached: {kept}"
+    Some(3),
+    "the refused files were not attached: {kept}"
   );
 }
 

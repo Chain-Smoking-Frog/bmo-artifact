@@ -38,8 +38,8 @@ pub struct ArtifactDocArgs {
   /// An HTML file: the page as it stands.
   #[arg(long)]
   html: Option<PathBuf>,
-  /// A file attached to it under its own name; named again for each file. A picture is one the markdown body
-  /// draws by that name, as ![caption](name), at the place its words speak of it.
+  /// A file attached to it under its own name; named again for each file. The markdown body names it where its
+  /// words speak of it: a picture drawn as ![caption](name), any other file linked as [what it is](name).
   #[arg(long = "file")]
   files: Vec<PathBuf>,
   /// The document rewritten under its number, in place of a new one. A file handed under a name it already keeps
@@ -177,11 +177,10 @@ fn kind_of(file: &Handed) -> (&'static str, String) {
   attachment_kind(&file.bytes[..file.bytes.len().min(SNIFF_BYTES)], &file.name)
 }
 
-// A document's pictures stand in its body: every picture handed with a markdown body is one the body draws by its
-// name, and one it leaves out is refused before anything is filed, with the form that draws it.
-fn drawn(body: &str, files: &[Handed]) -> Result<(), VerbError> {
-  let pictures = files.iter().filter(|file| kind_of(file).0 == "image").map(|file| file.name.as_str());
-  let left = left_out(body, pictures);
+// A document's files stand in its body: every picture handed with a markdown body is one the body draws by its
+// name and every other file one it links or draws, and a file it leaves out is refused before anything is filed.
+fn none_left_out(body: &str, files: &[Handed]) -> Result<(), VerbError> {
+  let left = left_out(body, files.iter().map(|file| (file.name.as_str(), kind_of(file).0 == "image")));
 
   if left.is_empty() {
     return Ok(());
@@ -279,7 +278,7 @@ pub async fn artifact_doc(
   let password = password(&ground, args)?;
 
   if let Some(body) = &body {
-    drawn(body, &files)?;
+    none_left_out(body, &files)?;
   }
 
   if let Some(id) = args.replace {

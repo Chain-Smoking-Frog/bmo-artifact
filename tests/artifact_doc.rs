@@ -336,7 +336,7 @@ async fn the_files_it_is_handed_are_attached_under_their_own_names_a_kept_name_i
   let service = Service::new().await;
   let address = service.listening().await;
   let root = tempfile::tempdir().expect("a folder");
-  let body = file(&root, "report.md", "# Report\n\n![The plan](plan.png)\n");
+  let body = file(&root, "report.md", "# Report\n\n![The plan](plan.png)\n\n[What was noted](notes.md)\n");
   let plan = picture(&root, "plan.png");
   let notes = file(&root, "notes.md", "Notes.\n");
   let filed_one =
@@ -419,7 +419,7 @@ async fn a_picture_a_figure_block_marks_is_one_the_body_draws() {
   let off = file(&root, "off.md", &figure("1.2"));
   let refused = run(&address, &["--title", "A report", "--body", &off, "--file", &plan]).await;
 
-  assert!(refused.err.contains("draws no picture named plan.png"), "{}", refused.err);
+  assert!(refused.err.contains("draws or links no file named plan.png"), "{}", refused.err);
 
   let marked = file(&root, "marked.md", &figure("0.4"));
   let taken = run(&address, &["--title", "A report", "--body", &marked, "--file", &plan]).await;
@@ -439,14 +439,21 @@ async fn a_picture_the_body_does_not_draw_is_refused_and_nothing_is_filed() {
     run(&address, &["--title", "A report", "--body", &body, "--file", &plan, "--file", &notes]).await;
 
   assert_eq!(undrawn.code, Some(1), "{}", undrawn.out);
-  assert!(undrawn.err.contains("draws no picture named plan.png"), "{}", undrawn.err);
+  assert!(undrawn.err.contains("draws or links no file named plan.png"), "{}", undrawn.err);
   assert!(undrawn.err.contains("![caption](name)"), "{}", undrawn.err);
+  assert!(undrawn.err.contains("[what it is](name)"), "{}", undrawn.err);
   assert_eq!(filed(&service).await, 0, "nothing is filed for a refusal");
 
-  // A file that is no picture is attached whether or not the body names it, and a page is held to nothing here.
-  let plain = run(&address, &["--title", "A report", "--body", &body, "--file", &notes]).await;
+  // A file that is no picture is one the body links, and a page is held to nothing here.
+  let unlinked = run(&address, &["--title", "A report", "--body", &body, "--file", &notes]).await;
 
-  assert!(plain.ok, "{}", plain.err);
+  assert!(unlinked.err.contains("draws or links no file named notes.md"), "{}", unlinked.err);
+  assert_eq!(filed(&service).await, 0, "nothing is filed for a refusal");
+
+  let linking = file(&root, "linking.md", "# Report\n\n- [What was noted](notes.md)\n");
+  let linked = run(&address, &["--title", "A report", "--body", &linking, "--file", &notes]).await;
+
+  assert!(linked.ok, "{}", linked.err);
 
   let page = file(&root, "page.html", "<!doctype html><title>A page</title><p>Words.</p>");
   let hosted = run(&address, &["--title", "A page", "--html", &page, "--file", &plan]).await;

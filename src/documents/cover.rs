@@ -38,10 +38,7 @@ pub fn drawn_names(body: &str) -> Vec<String> {
     }
   }
 
-  targets
-    .iter()
-    .map(|target| percent_decode_str(target).decode_utf8_lossy().into_owned())
-    .collect()
+  targets.iter().map(|target| decoded(target)).collect()
 }
 
 fn names_figure(info: &str) -> bool {
@@ -92,22 +89,42 @@ pub fn kept_names(target: &str) -> Vec<&str> {
   }
 }
 
-/// The pictures of `names` a markdown body draws by no picture of that name, in the order given: a document's
-/// pictures stand in its body (`docs/artifact.md`, "Attachments"), so these are the ones left out of it.
-pub fn left_out<'a>(body: &str, names: impl IntoIterator<Item = &'a str>) -> Vec<&'a str> {
-  let targets = drawn_names(body);
+/// The files a markdown body leaves out, in the order given, each handed with whether it is a picture: a picture
+/// is one the body draws, any other file one the body links or draws by its name (`docs/artifact.md`,
+/// "Attachments").
+pub fn left_out<'a>(body: &str, files: impl IntoIterator<Item = (&'a str, bool)>) -> Vec<&'a str> {
+  let drawn = drawn_names(body);
+  let linked = linked_names(body);
+  let names =
+    |targets: &[String], name: &str| targets.iter().any(|target| kept_names(target).contains(&name));
 
-  names
+  files
     .into_iter()
-    .filter(|name| !targets.iter().any(|target| kept_names(target).contains(name)))
+    .filter(|&(name, picture)| !(names(&drawn, name) || !picture && names(&linked, name)))
+    .map(|(name, _)| name)
     .collect()
 }
 
-/// The sentence refusing pictures a body leaves out, which names them and the form that draws one.
+// The names a markdown body's links name, their percent-encoding undone.
+fn linked_names(body: &str) -> Vec<String> {
+  Parser::new(body)
+    .filter_map(|event| match event {
+      Event::Start(Tag::Link { dest_url, .. }) => Some(decoded(&dest_url)),
+      _ => None,
+    })
+    .collect()
+}
+
+fn decoded(target: &str) -> String {
+  percent_decode_str(target).decode_utf8_lossy().into_owned()
+}
+
+/// The sentence refusing files a body leaves out, which names them and the forms that stand one in it.
 pub fn left_out_refusal(names: &[&str]) -> String {
   format!(
-    "the body draws no picture named {}; a document's pictures stand in its body, each drawn where its words \
-     speak of it as ![caption](name)",
+    "the body draws or links no file named {}; a document's files stand in its body, each where its words speak \
+     of it: a picture drawn as ![caption](name), any other file linked as [what it is](name), a name with a space \
+     in it written <name>",
     names.join(", ")
   )
 }
