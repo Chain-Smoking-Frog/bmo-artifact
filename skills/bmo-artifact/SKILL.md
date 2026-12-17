@@ -1,6 +1,6 @@
 ---
 name: bmo-artifact
-description: How the artifact tools file a document for a person and hand it over by its link, how its pictures go in its body, how labels are set and a filed document is changed in place, the plain-writing habits a document avoids, and each tool's required arguments and refusals.
+description: How the artifact tools file a document for a person and hand it over by its link, how its pictures and files go in its body, how labels are set and a filed document is changed in place, the plain-writing habits a document avoids, and each tool's required arguments and refusals.
 ---
 
 # bmo-artifact
@@ -48,7 +48,7 @@ but the tool host refuses it: pass the words as `body`.
    document merging both and change only that one from then on.
 3. File it and get its link in one call:
    `bmo use artifact/artifact_publish --json '{"title": "<title>", "description": "<a line or two>", "body": "<markdown>", "actorName": "<your name>"}'`.
-4. Attach every picture the body draws with `artifact/artifact_attach`, under the name the body uses. A changed
+4. Attach every file the body draws or links with `artifact/artifact_attach`, under the name the body uses. A changed
    file goes in place of the kept one with `artifact/artifact_replace_attachment`, which keeps its number and name.
 5. Hand over `share.url` exactly as answered, adding nothing, and never the file itself. The link has no end,
    opens without a console login, survives restarts, and after a change shows the newest body.
@@ -63,7 +63,7 @@ but the tool host refuses it: pass the words as `body`.
   "text": "<new words>"}`, `insertBefore` the same way, and `{"op": "append", "text": "<new words>"}`. Give several
   in one call; they are made in order, all or none.
 - A new paragraph, heading or picture is its own block: anchor on the last words of the block before it and start
-  `text` with `"\n\n"`. A new picture is drawn first, then attached under the name it draws.
+  `text` with `"\n\n"`. A new picture or file is drawn or linked in the body first, then attached under that name.
 - A refusal saying the words stand nowhere or more than once means the document is not what you remember: read it
   with `artifact/artifact_content`, then give words it holds now, with more of the words around them.
 - `artifact/artifact_rewrite` is for the title and the labels, and for a body changed through and through.
@@ -87,21 +87,29 @@ but the tool host refuses it: pass the words as `body`.
 `artifact/artifact_rewrite` on the answered `document.id` with those labels, or file it with
 `artifact/artifact_file` and make its link with `artifact/artifact_share`.
 
-## Pictures
+## Pictures and files
 
-- Put each picture in the body, where the words speak of it: a picture you drew, a reference you used, a
-  screenshot, each drawn as `![a caption](<the attached name>)`, or as the `image` of a `figure` block
-  (「Design」). Put what is compared side by side in one table row, the reference first.
+- Put every file in the body, at the very place its words speak of it. The screen lists no files after the
+  body: a file the body neither draws nor links is not shown, but for a sound in the listen band.
+- Draw a picture there: one you drew, a reference you used, a screenshot, each as
+  `![a caption](<the attached name>)`, or as the `image` of a `figure` block (「Design」). Put what is compared
+  side by side in one table row, the reference first.
+- Link any other file inside the sentence or list item that speaks of it, as `[what it holds](<the attached
+  name>)`; its card, with its player or download, appears right under that paragraph or item. The link's words
+  say what the file is, so the reader knows which file is meant: `[the trained voice model](voice.pth)`, never
+  "file" or "here". A link in a heading, a table or a fold gets no card. Never gather the files into a list at
+  the end.
+- Keep the angle brackets around a name that holds a space: `[the signed quote](<price quote.pdf>)`.
 - Save a picture as a file before filing. Download one found on the web first and draw it from that file; put its
   source link, who made it and its licence beside it. A link never replaces the picture.
 - A document whose pictures are only attached, or only linked, is not finished. `artifact_attach` refuses a
-  picture the body does not draw; a picture left as a link it cannot see, so check that yourself.
-- File or change the body naming its pictures first, then attach them. An attachment the body does not draw is
-  for a file a reader saves or plays; it shows only as a small thumbnail after the body.
-- `role: "head"` shows a file at the document's head, such as a narration's sound in its listen band. Name a
-  narration's sounds by language last (`narration-ko.ogg`, `narration-en.ogg`); one marked `head` brings the others
-  beside it. A name the document already keeps is refused: attach a changed file under a new name. One file is
-  at most 64 MiB.
+  picture the body does not draw and another file it neither links nor draws; a picture left as a web link it
+  never sees, so check that yourself.
+- File or change the body naming its files first, then attach them.
+- `role: "head"` is for a sound, such as a narration: it plays in the listen band under the title and needs no
+  link. Any other file is linked in the body, whatever its role. Name a narration's sounds by language last
+  (`narration-ko.ogg`, `narration-en.ogg`); one marked `head` brings the others beside it. A name the document
+  already keeps is refused: attach a changed file under a new name. One file is at most 64 MiB.
 - A brief you write for a run that will file a document says this too: what it collected and made goes in the
   document's body.
 - From a shell, `bmo artifact doc` files the body and attaches each file named with `--file` in one call, and
@@ -255,9 +263,9 @@ sentence when the tool itself refused.
 |---|---|
 | `path` names a file on the machine the caller stands on | Pass the file's text as `body`. |
 | `bad-request`, `the arguments are not the shape this tool takes` | Fix the argument the text names; check the tool's manual. |
-| `bad-request`, `the body draws no picture named <name>` | Put `![caption](<name>)`, or a `figure` block of it, in the body with `artifact/artifact_edit`, then attach again. |
+| `bad-request`, `the body draws or links no file named <name>` | With `artifact/artifact_edit`, put it where the words speak of it, a picture as `![caption](<name>)` or a `figure` block, any other file as `[what it is](<name>)`; then attach again. |
 | `conflict`, `edit <n>: … stands nowhere` or `… more than once` | Read the document with `artifact/artifact_content` and give words it holds now, with more around them. |
-| `bad-request`, `already keeps a file named <name>` | Attach under a new name and draw that name in the body. |
+| `bad-request`, `already keeps a file named <name>` | Attach under a new name and draw or link that name in the body. |
 | `bad-request`, another sentence | Fix what the sentence names (a kind, a title, an empty body, `actorName`, a past `expiresAt`). |
 | `not-found` | Check the number or token with `artifact/artifact_search` or `artifact/artifact_shares`. |
 | `forbidden`, `reads document <id> alone` | It is shared with you to read; only its owner changes or shares it. File your own document. |

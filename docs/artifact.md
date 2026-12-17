@@ -255,10 +255,14 @@ settings; no other unit reads or writes the database, and no other unit writes a
   - Where the bytes say no more than a plain text or a bare file, the type the caller gave is kept.
 - **A picture is kept as AVIF, upright,** inside 2048 pixels. A picture that will not convert, and a GIF
   or a WebP that may be animated, are kept as the bytes that came.
-- **A body draws a kept picture by its name:** a markdown picture whose target, or a `figure` block whose
+- **A body names a kept file by its name:** a markdown picture whose target, or a `figure` block whose
   `image` (「How a document is drawn」), is the name the file is kept under, or a path with no scheme whose
-  last part is that name, is drawn from the kept file, and a link written either way opens it. A web address
-  is never read as a kept name. A reader resolves the name under the route it reads the document on.
+  last part is that name, is drawn from the kept file, and a link written either way opens it (「A file in the
+  body」). A web address is never read as a kept name. A reader resolves the name under the route it reads the
+  document on.
+- **A markdown document's files stand in its body.** The artifact verb and the harness's `artifact_attach`
+  refuse a picture the body does not draw, and any other file it neither links nor draws (docs/api.md, 「The
+  artifact verb」, 「The harness plugin」). The attachment route itself takes any file.
 - **The role is the caller's word for the file's part.** `head` marks a file a reader is shown at a
   markdown document's head; a narration's sound is attached with it. A page stands its sounds where it
   writes them (「An HTML page」).
@@ -269,8 +273,8 @@ settings; no other unit reads or writes the database, and no other unit writes a
   bytes are read and kept as a new file is, and the row keeps its number, its name and, unless a new one is
   given, its role. A body that draws the name, a reference to the number and a language its name carries
   stand as they were; the cover is drawn again from the new bytes.
-- **A kept file is removed** with its bytes, by the same hands. A body that drew it draws nothing there, and
-  the cover falls to the next picture the body draws or the document keeps.
+- **A kept file is removed** with its bytes, by the same hands. A body that drew it draws nothing there, one
+  that linked it shows no card, and the cover falls to the next picture the body draws or the document keeps.
 - **A file is served under a tag of what was written,** so a reader's cache asks again before using a copy
   and is handed the new bytes once a file is replaced.
 - **Bounds:** one file is at most 64 MiB through the API, and a document keeps one file of each name.
@@ -685,12 +689,12 @@ sheet and the console bundle reads to draw a document.
 A picture in a document opens in the picture viewer, for a markdown document and a page alike.
 
 - **What opens it:** a plain press (the main button, no key held) on a picture the document draws, or on
-  a picture's row among a markdown document's files (「The files after the body」). The viewer stands the
+  a picture's card in a markdown document's body (「A file in the body」). The viewer stands the
   picture whole over the screen, to zoom, move and pinch, and steps to the document's other pictures.
 - **A picture's caption** is its own alternative text; where that is empty, the caption of the figure it stands in.
 - **The run it walks,** from a picture in the document, is every picture of the document that would open
-  it, in the order they stand; a picture that is not drawn is not in it. From a row among the files it is
-  every picture among those files, in the order they were kept. Either run is cut to the stretch around
+  it, in the order they stand; a picture that is not drawn is not in it. From a card it is every
+  picture among the document's files, in the order they were kept. Either run is cut to the stretch around
   the pressed picture where the document holds more than one run carries.
 - **What stays with the document:** a picture inside a link, a button, a label or a fold's summary; one
   that answers a press of its own or stands in an element that does; a press the document's own script
@@ -730,25 +734,26 @@ A kept picture the body draws smaller than it is kept, and a document's cover, a
 - **The viewer opens the kept file:** a picture drawn from a copy opens whole from its own address
   (「Pictures open whole」), the bytes as they were kept.
 
-## The files after the body
+## A file in the body
 
-A markdown document's files stand after its body, on the console's screen and on a share page alike, in the
-order they were kept: every file it keeps but a sound heard in the listen band. A picture the body draws by
-its name stands among them too, so it can be saved.
+A markdown document's files stand in its body, where its words link them, on the console's screen and on a
+share page alike. No list of files stands after the body.
 
-- **Each file is one row:** its kind's icon, its name, its size and what it offers — every row its saving,
+- **Where a card stands:** a link naming a kept file (「Attachments」) stays a link, and the paragraph or list
+  item holding it is followed by that file's card, the cards of one block in the order it links them. A file
+  has one card, where a paragraph or a list item first links it. A link in a heading, a table or a fold makes
+  no card, and neither does drawing a picture. A file the body neither draws nor links is shown nowhere, but
+  for a sound in the listen band.
+- **Each card shows** its file's kind icon, its name, its size and what it offers — every card its saving,
   a page its opening in a tab of its own, and an office file, on the console, its opening in the office engine
-  (「Office files」). A sound's row is the console's own player, which carries its
-  name, its size and its saving; a film plays under its row where it stands; a text shows its start under
-  its row.
-- **A picture's row leads with the picture,** filling a square at the console's avatar size in place of the
-  kind's icon, read once it comes into view; the kind's icon stands in where it does not load. No picture is
-  drawn large in the list, so a picture the body draws is drawn large once, in the body.
-- **A plain press on the picture or its name opens it whole** in the picture viewer (「Pictures open
+  (「Office files」). A sound's card is the console's own player, which carries its name, its size and its
+  saving; a film plays under its card's row; a text shows its start there.
+- **A picture's card leads with the picture,** filling a square at the console's avatar size in place of the
+  kind's icon, read once it comes into view; the kind's icon stands in where it does not load.
+- **A plain press on that picture or its name opens it whole** in the picture viewer (「Pictures open
   whole」), which steps through the pictures among the files. The picture and its name are one button, named
   for opening that picture in the language pack's words, so a key reaches it as any button.
-- **A row holds to the list's width at every width;** a long name is cut at the end of its line, and the
-  list never scrolls sideways.
+- **A card holds to the body's width at every width;** a long name is cut at the end of its line.
 
 ## Office files
 
@@ -757,7 +762,7 @@ A kept file in a Word, Excel or PowerPoint format, an OpenDocument one, or one o
 Collabora Online, where it is drawn as it is laid out and, for a reader who may, changed and saved in place.
 
 - **Which files open is the engine's word:** its discovery names what it edits and what it only shows, read
-  through the service, and a file whose extension it names offers its opening on its row (「The files after the
+  through the service, and a file whose extension it names offers its opening on its card (「A file in the
   body」). Where no engine is set, no file offers one.
 - **Who changes it:** a reader who reaches the document whole edits and saves; a reader holding it by a member
   or unit share sees it alone. A save is checked again as it arrives, and is kept as a replacement of the file
@@ -832,7 +837,7 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
     that lacks a part」), its labels but its instruction and what it lacks on a secondary line under the title,
     each name and value, that wraps, and no action and no line under the title but these and what its translation
     says of itself — its file drawn as markdown with
-    a table of contents of its kind's depth, whose entry for the section being read stands marked and moves with the text as it is scrolled either way, its files after it (「The files after the body」), its references beside it, each with the picture its preview declares; a page fills the screen in
+    a table of contents of its kind's depth, whose entry for the section being read stands marked and moves with the text as it is scrolled either way, the card of each file it links where it links it (「A file in the body」), its references beside it, each with the picture its preview declares; a page fills the screen in
     its frame, under the screen's row and a row holding its title bold, 18px on a phone and 20px wider, wrapping between words onto at
     most two lines; a title longer than that is cut at the end of the second line and shows whole in the
     console's tooltip for a cut line, and one shown whole carries no tooltip; under the title, what the page still
@@ -988,7 +993,7 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
     or, where no part came, that the document could not be translated. A button beside it asks again for those
     parts, spinning while they are asked, and the line stays until they come.
   - **The contents beside the text follow the language shown.** The labels line, the listen band and its sounds,
-    the files after the body and the references stand as filed in both: a narration is heard as it was filed.
+    the files and the references stand as filed in both: a narration is heard as it was filed.
 - **A share page reads as its document before anything runs:** its head is the preview a chat app or a
   browser draws the link's card from, the same tags for every kind, each value written as an attribute's
   text and escaped as the head is rendered, so no title or description closes its tag:

@@ -6,7 +6,7 @@ import { keptPictures } from "../../app/domain/document-pictures";
 import type { ArtifactAttachment } from "../../shared/types";
 
 // The run the picture viewer walks from a picture pressed among a document's files (`docs/artifact.md`,
-// "Pictures open whole" and "The files after the body").
+// "Pictures open whole" and "A file in the body").
 
 function attachment(id: number, name: string, kind: string): ArtifactAttachment {
   return { id, documentId: 1, name, mediaType: "application/octet-stream", kind, byteCount: 1, role: null, createdAt: 0 };

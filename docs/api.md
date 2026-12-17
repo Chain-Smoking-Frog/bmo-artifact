@@ -922,7 +922,7 @@ then a line for each file it attached, replaced or removed, naming the attachmen
   read from a file alone, so it stands in no command line.
 - **Each file is attached through `POST /documents/{documentId}/attachments`** once the document is filed
   or rewritten, in the order the files are named, its type the one the service reads from its first bytes and
-  its name (docs/artifact.md, 「Attachments」). A body draws a picture so attached by that name.
+  its name (docs/artifact.md, 「Attachments」). A body draws or links a file so attached by that name.
 - **With `--replace`, a file under a name the document keeps replaces that file** through `PUT
   /documents/{documentId}/attachments/{attachmentId}`, which keeps its number, its name and the body that draws
   it; the names and numbers are read through `GET /documents/{documentId}/attachments`. Each `--remove` goes
@@ -930,11 +930,11 @@ then a line for each file it attached, replaced or removed, naming the attachmen
 - **A file is refused before anything is filed** where it cannot be read, where it weighs over the ceiling of
   one file, or where two files share a name; a `--remove` naming no file the document keeps, or a file also
   handed, is refused alike.
-- **A picture the body does not draw is refused, and nothing is filed.** A document's pictures stand in its
-  body (docs/artifact.md, 「Attachments」), so every picture handed with a markdown body is one the body draws by
-  its name, as a markdown picture whose target is that name. The refusal names each picture left out and the
-  form that draws it. A page draws what it carries inside itself, so a file handed with `--html` is held to
-  nothing here, and a file that is no picture is attached whether or not the body names it.
+- **A file the body leaves out is refused, and nothing is filed.** A document's files stand in its body
+  (docs/artifact.md, 「Attachments」), so every picture handed with a markdown body is one the body draws by its
+  name, as a markdown picture whose target is that name or as a `figure` block's image, and every other file
+  is one it links, or draws, by its name. The refusal names each file left out and the forms that stand one in
+  the body. A page carries what it shows inside itself, so a file handed with `--html` is held to nothing here.
 - **It speaks no narration.** A narration is a sound a client attaches (`POST /documents/{documentId}/attachments`)
   and puts anew in place of the one it keeps (`PUT /documents/{documentId}/attachments/{attachmentId}`).
 
@@ -950,8 +950,8 @@ MCP server reach the service through it. The console bundle reads the TypeScript
 
 The plugin is `bmo-artifact`: the MCP server `bmo-artifact mcp` starts and the skill
 `skills/bmo-artifact/SKILL.md`, which says how the tools are used: filing a document for a person and handing over
-its link, the pictures its body draws, labels, rewriting a topic already filed, the plain-writing habits a
-document avoids, each tool's required arguments, and the refusals with what to do next. When to reach for the
+its link, the pictures and files its body draws and links, labels, rewriting a topic already filed, the
+plain-writing habits a document avoids, each tool's required arguments, and the refusals with what to do next. When to reach for the
 service is not the skill's. The server reaches the service at `--address`, or at the settings' `server.listen`
 where none is given, with the settings' token. Each tool is one call of the client, answered as structured
 content; a refusal is a tool result marked `isError` whose text is the route's status, `code` and `error`. A
@@ -967,11 +967,11 @@ supervisor filed under a unit files and reads as that unit. Where neither names 
 only what a live share link opens; a tool that files or changes is refused 403 `forbidden`, the tool result saying
 the call names no owner. No tool's input names the owner.
 
-**`artifact_attach` refuses a picture the document's body does not draw,** as the artifact verb does (「The
-artifact verb」): before it attaches a picture to a markdown document it reads the body as filed, and a picture
-the body draws by no markdown picture of that name is refused `bad-request` with the form that draws it, and
-nothing is attached. So the body is filed, or rewritten, naming its pictures first, and the pictures attached
-after. A page's files and every file that is no picture are attached as handed.
+**`artifact_attach` refuses a file the document's body leaves out,** as the artifact verb does (「The artifact
+verb」): before it attaches a file to a markdown document it reads the body as filed, and a picture the body
+does not draw, or another file it neither links nor draws by that name, is refused `bad-request` with the forms
+that stand it there, and nothing is attached. So the body is filed, or rewritten, naming its files first, and
+the files attached after. A page's files and a file attached with the role `head` are attached as handed.
 
 | Tool | Calls | Input | Output |
 |---|---|---|---|
