@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::sync::Arc;
 
-use axum::http::{Method, StatusCode};
+use axum::http::Method;
 use axum::response::sse::{Event as SseEvent, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use futures_util::{StreamExt, stream};
@@ -16,10 +16,9 @@ use serde_json::{Value, json};
 use tokio::sync::watch;
 
 use super::documents::document;
-use super::events::{KEEP_ALIVE, LOOK_AGAIN, PAGE};
+use super::events::{KEEP_ALIVE, LOOK_AGAIN, PAGE, resumed, stream_start};
 use super::readers::Reader;
 use super::shares::{shared_document, token_parameter};
-use crate::Refusal;
 use crate::events::EventKind;
 use crate::plumbing::http::{Call, ConsoleReach, Refused, Route, Standing};
 use crate::plumbing::openapi::{Operation, header as header_parameter, id_parameter, query};
@@ -150,28 +149,8 @@ async fn stream_of<F: Follower>(call: Call, follower: F, document: i64) -> Resul
   let standing = call.shared();
   let asked: DocumentEventsQuery = call.query()?;
   let db = standing.db()?;
-  let resumed = match call.header("last-event-id") {
-    Some(id) => Some(
-      id.trim()
-        .parse::<i64>()
-        .map_err(|_| Refused::bad("Last-Event-ID is an event's number"))?,
-    ),
-    None => asked.after,
-  };
-
-  events::sweep(db).await?;
-
-  if let (Some(after), Some(oldest)) = (resumed, events::oldest(db).await?)
-    && after + 1 < oldest
-  {
-    return Err(Refusal::new(StatusCode::GONE, "the events after this one are no longer kept").into());
-  }
-
-  // A stream opened with no cursor starts at what is kept from now on: the reader has read the document.
-  let after = match resumed {
-    Some(after) => after,
-    None => events::newest(db).await?.unwrap_or(0),
-  };
+  let resumed = resumed(db, call.header("last-event-id").as_deref(), asked.after).await?;
+  let after = stream_start(db, resumed).await?;
   let stopped = standing.stopped();
   let following = Following {
     newest: standing.events.watch(),

@@ -12,6 +12,7 @@ use axum::response::sse::{Event as SseEvent, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use futures_util::{StreamExt, stream};
 use schemars::generate::SchemaGenerator;
+use sea_orm::ConnectionTrait;
 use serde_json::json;
 use tokio::sync::watch;
 
@@ -70,6 +71,42 @@ async fn next(mut reading: Reading) -> Option<(Result<SseEvent, Infallible>, Rea
   }
 }
 
+/// The event a reading resumes after, `last_event_id` over `after`, once the events past the window kept are let
+/// go of; refused `gone` where some after it are no longer kept.
+pub async fn resumed<C: ConnectionTrait>(
+  db: &C,
+  last_event_id: Option<&str>,
+  after: Option<i64>,
+) -> Result<Option<i64>, Refused> {
+  let resumed = match last_event_id {
+    Some(id) => Some(
+      id.trim()
+        .parse::<i64>()
+        .map_err(|_| Refused::bad("Last-Event-ID is an event's number"))?,
+    ),
+    None => after,
+  };
+
+  events::sweep(db).await?;
+
+  if let (Some(after), Some(oldest)) = (resumed, events::oldest(db).await?)
+    && after + 1 < oldest
+  {
+    return Err(Refusal::new(StatusCode::GONE, "the events after this one are no longer kept").into());
+  }
+
+  Ok(resumed)
+}
+
+/// The event a stream starts after: the one resumed after, else the newest kept, so a stream opened with no
+/// cursor says what happens from now on, its reader having read what stands.
+pub async fn stream_start<C: ConnectionTrait>(db: &C, resumed: Option<i64>) -> Result<i64, Refused> {
+  Ok(match resumed {
+    Some(after) => after,
+    None => events::newest(db).await?.unwrap_or(0),
+  })
+}
+
 pub struct ListEvents;
 
 impl Route for ListEvents {
@@ -82,14 +119,7 @@ impl Route for ListEvents {
     let asked: EventsQuery = call.query()?;
     let standing = call.shared();
     let db = standing.db()?;
-    let resumed = match call.header("last-event-id") {
-      Some(id) => Some(
-        id.trim()
-          .parse::<i64>()
-          .map_err(|_| Refused::bad("Last-Event-ID is an event's number"))?,
-      ),
-      None => asked.after,
-    };
+    let resumed = resumed(db, call.header("last-event-id").as_deref(), asked.after).await?;
     let kinds: Vec<String> = asked
       .kinds
       .as_deref()
@@ -99,14 +129,6 @@ impl Route for ListEvents {
       .filter(|kind| !kind.is_empty())
       .map(str::to_owned)
       .collect();
-
-    events::sweep(db).await?;
-
-    if let (Some(after), Some(oldest)) = (resumed, events::oldest(db).await?)
-      && after + 1 < oldest
-    {
-      return Err(Refusal::new(StatusCode::GONE, "the events after this one are no longer kept").into());
-    }
 
     let wants_page = call
       .header(header::ACCEPT.as_str())
@@ -128,11 +150,7 @@ impl Route for ListEvents {
       return Ok(answer(StatusCode::OK, &EventPage { items, more }));
     }
 
-    // A stream opened with no cursor starts at what is kept from now on: the reader has read the collections.
-    let after = match resumed {
-      Some(after) => after,
-      None => events::newest(db).await?.unwrap_or(0),
-    };
+    let after = stream_start(db, resumed).await?;
     // The stream ends with the server's stop.
     let stopped = standing.stopped();
     let reading = Reading {
