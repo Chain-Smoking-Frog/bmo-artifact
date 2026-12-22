@@ -192,7 +192,7 @@ pub async fn page_sounds(
     Opened::Share(token) => format!("shares/{token}"),
     Opened::Reading(token) => format!("readings/{token}"),
   };
-  let (kept, _) = attachments::list(standing.db().await?, document, None, i64::from(u16::MAX)).await?;
+  let (kept, _) = attachments::list(standing.db()?, document, None, i64::from(u16::MAX)).await?;
   let files = kept
     .into_iter()
     .map(|kept| {

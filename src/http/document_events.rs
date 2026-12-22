@@ -126,7 +126,7 @@ async fn next<F: Follower>(
       ));
     }
 
-    let db = following.standing.db().await.ok()?;
+    let db = following.standing.db().ok()?;
 
     if let Ok((found, _)) =
       events::of_document(db, following.after, following.document, &EventKind::document_fields(), PAGE)
@@ -149,7 +149,7 @@ async fn next<F: Follower>(
 async fn stream_of<F: Follower>(call: Call, follower: F, document: i64) -> Result<Response, Refused> {
   let standing = call.shared();
   let asked: DocumentEventsQuery = call.query()?;
-  let db = standing.db().await?;
+  let db = standing.db()?;
   let resumed = match call.header("last-event-id") {
     Some(id) => Some(
       id.trim()

@@ -56,7 +56,7 @@ async fn next(mut reading: Reading) -> Option<(Result<SseEvent, Infallible>, Rea
       ));
     }
 
-    let db = reading.standing.db().await.ok()?;
+    let db = reading.standing.db().ok()?;
 
     if let Ok((found, _)) =
       events::after(db, reading.after, &reading.kinds, reading.scope.as_deref(), PAGE).await
@@ -81,7 +81,7 @@ impl Route for ListEvents {
 
     let asked: EventsQuery = call.query()?;
     let standing = call.shared();
-    let db = standing.db().await?;
+    let db = standing.db()?;
     let resumed = match call.header("last-event-id") {
       Some(id) => Some(
         id.trim()

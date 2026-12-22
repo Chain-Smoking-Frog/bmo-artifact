@@ -32,7 +32,7 @@ fn reference_of(cited: Cited, preview: Option<Preview>) -> Reference {
 
 /// One reference a document holds; a reference of another document is absent.
 pub async fn cited_in(standing: &Standing, id: i64, reference: i64) -> Result<Cited, Refused> {
-  references::read(standing.db().await?, id, reference)
+  references::read(standing.db()?, id, reference)
     .await?
     .ok_or_else(|| Refusal::absent(format!("document {id} holds no reference {reference}")).into())
 }
@@ -50,7 +50,7 @@ pub async fn reference_page(standing: &Standing, id: i64, asked: &PageQuery) -> 
 
   document(standing, id).await?;
 
-  let (cited, more) = references::list(standing.db().await?, id, asked.after, limit).await?;
+  let (cited, more) = references::list(standing.db()?, id, asked.after, limit).await?;
   let previews: &PreviewCache = &standing.previews;
 
   Ok(answer(

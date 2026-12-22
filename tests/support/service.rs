@@ -559,7 +559,7 @@ impl Service {
   /// A document with no owner, written by the filing itself, since no call files one; the document as the routes
   /// answer it.
   pub async fn unowned(&self, title: &str) -> Value {
-    let db = self.standing.db().await.expect("the database");
+    let db = self.standing.db().expect("the database");
     let input: DocumentInput = serde_json::from_value(
       serde_json::json!({ "kind": "record", "title": title, "body": "Words.", "actorName": "tester", "labels": {} }),
     )

@@ -114,7 +114,7 @@ async fn a_units_documents_go_and_it_is_taken_off_what_was_shared_with_it() {
   let service = Service::with_administrators(&[ADMINISTRATOR]).await;
   let id = filed(&service, "Shared").await;
   owned_by(&service, id, STAYING).await;
-  let db = service.standing.db().await.expect("the database");
+  let db = service.standing.db().expect("the database");
   unit_shares::add(db, id, &[13], 0).await.expect("the unit share is kept");
   let made = service
     .call_with(

@@ -113,7 +113,7 @@ The plumbing is what every command and every route stands on, and it knows none 
 - **A command** answers the lines it prints, or a refusal said in its own sentence; the binary prints the
   lines on standard output and a refusal on standard error, and ends 0 or 1.
 - **The shell** a command stands on is its settings, the database they name, opened on the first
-  statement asked of it and settled before the first statement on the document tables, and the
+  statement asked of it, and the
   document wording they name, read when the shell is made. `nouns` stands on none: it is answered
   before the shell is made, so `bmo`'s question reaches the binary run from any directory.
 - **A route** declares its method, its path, its answer and its OpenAPI operation: its parameters, its
@@ -215,8 +215,6 @@ flowchart TD
   one transaction, and no table and no row is touched; one whose record names only part of them is refused,
   with the migration it stopped at, and is brought to the last release before 1.0.0 by that release first.
   `bmo-artifact migrate` brings the database the settings name up to date.
-- **Settling** happens once in each process, before the first statement on the document tables
-  (`docs/artifact.md`, "The tables"). `migrate` does not settle, since it may run before the tables exist.
 - **Statements** bind each number at its widest width, so the driver never refuses a statement it has
   prepared because a value comes in a different width; a statement prepared before a table's shape changed
   under the process is run once more on a fresh connection.

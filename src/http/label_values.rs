@@ -29,7 +29,7 @@ impl Route for ListLabelValues {
 
     let listing = Reader::of(&call)?.listing(call.standing()).await?;
     let reader = listing.reader();
-    let (items, more) = documents::label_values(call.standing().db().await?, key, limit, &reader).await?;
+    let (items, more) = documents::label_values(call.standing().db()?, key, limit, &reader).await?;
 
     Ok(answer(StatusCode::OK, &LabelValuePage { items, more }))
   }

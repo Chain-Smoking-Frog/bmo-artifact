@@ -95,7 +95,7 @@ impl Route for ListMembers {
     let id = kept(&mut call).await?;
     let asked: PageQuery = call.query()?;
     let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
-    let (items, more) = member_shares::list(call.standing().db().await?, id, asked.after, limit).await?;
+    let (items, more) = member_shares::list(call.standing().db()?, id, asked.after, limit).await?;
 
     Ok(answer(StatusCode::OK, &MemberSharePage { items, more }))
   }
@@ -138,7 +138,7 @@ impl Route for ShareWithMembers {
     of_owners_company(call.standing(), id, &asked.users).await?;
 
     let items =
-      member_shares::add(call.standing().db().await?, id, &asked.users, asked.permission, now_ms()).await?;
+      member_shares::add(call.standing().db()?, id, &asked.users, asked.permission, now_ms()).await?;
 
     Ok(answer(StatusCode::OK, &MemberSharePage { items, more: false }))
   }
@@ -180,7 +180,7 @@ impl Route for ChangeMember {
 
     readable(asked.permission)?;
 
-    let changed: MemberShare = member_shares::set(call.standing().db().await?, id, &user, asked.permission)
+    let changed: MemberShare = member_shares::set(call.standing().db()?, id, &user, asked.permission)
       .await?
       .ok_or_else(|| no_member(id, &user))?;
 
@@ -213,7 +213,7 @@ impl Route for RemoveMember {
     let id = kept(&mut call).await?;
     let user = call.path_text("user").await?;
 
-    if !member_shares::remove(call.standing().db().await?, id, &user).await? {
+    if !member_shares::remove(call.standing().db()?, id, &user).await? {
       return Err(no_member(id, &user));
     }
 

@@ -5,16 +5,13 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
 
 use clap::{ArgMatches, Args, Command, FromArgMatches};
-use sea_orm::{DatabaseConnection, DbErr};
-use tokio::sync::OnceCell;
+use sea_orm::DbErr;
 
 use crate::plumbing::refusal::Refusal;
 use crate::pool::{Archive, Fault};
 use crate::settings::Settings;
-use crate::store::documents::settle;
 use crate::wording::{Wording, WordingError};
 
 pub use inventory;
@@ -195,8 +192,6 @@ pub struct Shell {
   pub archive: Archive,
   /// The document wording the settings name, read when the shell is made.
   pub wording: Wording,
-  // Whether the document tables have been settled in this process.
-  settled: Arc<OnceCell<()>>,
 }
 
 impl Shell {
@@ -208,19 +203,7 @@ impl Shell {
       settings,
       archive,
       wording,
-      settled: Arc::default(),
     })
-  }
-
-  /// The database, its document tables settled before the first statement asked of them
-  /// (`docs/layout.md`, "Storage").
-  pub async fn documents(&self) -> Result<&DatabaseConnection, VerbError> {
-    let db = self.archive.db()?;
-    let prefix = self.settings.documents.kindless_import_prefix.as_deref();
-
-    self.settled.get_or_try_init(|| settle(db, prefix)).await?;
-
-    Ok(db)
   }
 }
 

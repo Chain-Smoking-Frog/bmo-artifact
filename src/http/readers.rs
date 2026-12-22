@@ -209,7 +209,7 @@ impl Reader {
   /// An owner reaches it wholly where the account service answers it edits it and to read alone where it views it;
   /// a call naming no owner reads it where a live link opens it.
   pub async fn reach(&self, standing: &Standing, id: i64) -> Result<Reach, Refused> {
-    let linked = reach::linked(standing.db().await?, id).await?.ok_or_else(|| documents::absent(id))?;
+    let linked = reach::linked(standing.db()?, id).await?.ok_or_else(|| documents::absent(id))?;
 
     let Some(subject) = self.subject() else {
       return match self {
@@ -234,7 +234,7 @@ impl Reader {
   // that the link holds `viewer` on it, the relation written first where it is not yet. A document whose link the
   // account service does not answer for, or a link with a password guards, is one that does not stand.
   async fn linked(standing: &Standing, id: i64) -> Result<Reach, Refused> {
-    let link = shares::of_document(standing.db().await?, id)
+    let link = shares::of_document(standing.db()?, id)
       .await?
       .filter(|link| link.password_hash.is_none())
       .ok_or_else(|| documents::absent(id))?;

@@ -25,7 +25,7 @@ use crate::wire::{
 
 /// The links whose time has passed swept, each told as taken away.
 pub async fn sweep(standing: &Standing) -> Result<(), Refused> {
-  let db = standing.db().await?;
+  let db = standing.db()?;
 
   for token in shares::sweep(db, now_ms() / 1000).await? {
     standing
@@ -40,7 +40,7 @@ pub async fn sweep(standing: &Standing) -> Result<(), Refused> {
 /// The scope of the document a link opens, for the events about it.
 async fn scope_of(standing: &Standing, document_id: i64) -> Result<Option<String>, Refused> {
   Ok(
-    documents::read(standing.db().await?, document_id)
+    documents::read(standing.db()?, document_id)
       .await?
       .and_then(|row| row.document.scope),
   )
@@ -98,7 +98,7 @@ pub async fn shared_document(standing: &Standing, presented: &str) -> Result<i64
 
   sweep(standing).await?;
 
-  let link = shares::by_token(standing.db().await?, &pass.token)
+  let link = shares::by_token(standing.db()?, &pass.token)
     .await?
     .filter(|link| pass.holds(link, now_ms() / 1000))
     .ok_or_else(password_required)?;
@@ -125,7 +125,7 @@ fn password_required() -> Refused {
 async fn shared_row(standing: &Standing, token: &str) -> Result<shares::Link, Refused> {
   sweep(standing).await?;
 
-  let db = standing.db().await?;
+  let db = standing.db()?;
   let Some(link) = shares::by_token(db, token).await? else {
     return Err(no_live_link(db, token).await?);
   };
@@ -164,7 +164,7 @@ impl Route for ListShares {
     let listing = Reader::of(&call)?.listing(standing).await?;
     let reader = listing.reader();
     let (links, more) =
-      shares::list(standing.db().await?, asked.document_id, after, limit, &reader).await?;
+      shares::list(standing.db()?, asked.document_id, after, limit, &reader).await?;
     let address = &standing.settings.share.address;
 
     Ok(answer(
@@ -218,7 +218,7 @@ impl Route for MakeShare {
 
     sweep(standing).await?;
 
-    let db = standing.db().await?;
+    let db = standing.db()?;
     let address = &standing.settings.share.address;
     // A link ends at the second its time falls in, never before it.
     let expires_at = asked.expires_at.map(|at| (at + 999).div_euclid(1000));
@@ -304,7 +304,7 @@ impl Route for EndShare {
     let reader = Reader::of(&call)?;
     let token = call.path_text("token").await?;
     let standing = call.standing();
-    let db = standing.db().await?;
+    let db = standing.db()?;
     let link = shares::by_token(db, &token)
       .await?
       .ok_or_else(|| Refusal::absent("no share link has this token"))?;
@@ -356,7 +356,7 @@ impl Route for SetSharePassword {
 
     sweep(standing).await?;
 
-    let db = standing.db().await?;
+    let db = standing.db()?;
     let link = shares::by_token(db, &token)
       .await?
       .ok_or_else(|| Refusal::absent("no live share link has this token"))?;

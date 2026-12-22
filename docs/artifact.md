@@ -86,7 +86,7 @@ settings; no other unit reads or writes the database, and no other unit writes a
 | `search_findings` | piece of a document's body | the body's words the search reads; a document filed here keeps its body as one piece |
 | `search_sources` | reference | the page's address and title, and the piece of the body that refers to it |
 | `archive_attachments` | kept file | what it is read as, its type, size, name, role, path and when it was kept |
-| `search_images` | picture kept before the attachments held pictures | read once into the attachments, never written |
+| `search_images` | picture of an earlier archive | nothing reads it; a document's rows go with the document |
 | `web_search_shares` | share link | its token, its document, when it was made and when it ends, and the hash of its password and when that was set, where it has one |
 | `web_search_share_notes` | link that has ended | its token, what it opened, that document's title, when it ended and why |
 | `artifact_member_shares` | document shared with one member | its document, the member's account key, the permission and when it was shared |
@@ -105,10 +105,6 @@ settings; no other unit reads or writes the database, and no other unit writes a
   end.
 - **A row filed before the scope was kept** carries its old grouping number as its scope, in decimal, and
   its writer as its actor.
-- **Settling.** Once in each process, before the first statement on the document tables, a row that names
-  no kind is given one (`import` where its question opens with the prefix the settings name, its old kind
-  otherwise) and a writer, and the pictures of `search_images` not yet among the attachments are copied
-  there. `migrate` does not settle, since it may run before the tables exist.
 - **A share link's times are epoch seconds** in its row, and milliseconds on the wire.
 
 ### Places

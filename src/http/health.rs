@@ -15,7 +15,7 @@ impl Route for ReadHealth {
   const PATH: &'static str = "/health";
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
-    let reason = match call.standing().db().await {
+    let reason = match call.standing().db() {
       Ok(db) => crate::one(db, "SELECT 1 AS one", Vec::new())
         .await
         .err()

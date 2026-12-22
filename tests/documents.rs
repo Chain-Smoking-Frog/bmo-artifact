@@ -883,16 +883,6 @@ async fn a_kept_file_is_replaced_under_its_number_and_name_and_removed_with_no_s
 
   assert!(blue > red, "the cover is drawn from the new bytes");
 
-  // A picture the older pictures table keeps at the same path is not brought back once the file is removed.
-  service
-    .scratch
-    .run(
-      r#"INSERT INTO "search_images" ("search_id", "url", "path", "type", "bytes", "kept_at")
-         SELECT "search_id", 'https://example.com/plan.png', "path", "type", "bytes", "kept_at" FROM "archive_attachments" WHERE "id" = $1"#,
-      vec![picture_id.into()],
-    )
-    .await;
-
   assert_eq!(kept_files(service.files.path()).len(), 2, "the sound and the picture stand on disk");
   assert_eq!(service.call(Method::DELETE, &picture_path, None).await.status, StatusCode::NO_CONTENT);
   assert_eq!(service.call(Method::GET, &picture_path, None).await.status, StatusCode::NOT_FOUND);

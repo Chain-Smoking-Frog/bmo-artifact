@@ -36,9 +36,6 @@ pub struct Settings {
   /// Nothing set here reads the English default.
   #[serde(default)]
   pub wording: WordingFile,
-  /// Nothing set here marks no row naming no kind as an import.
-  #[serde(default)]
-  pub documents: Documents,
   /// Nothing set here reaches Graph at its own address and names no page token road.
   #[serde(default)]
   pub sharepoint: SharePoint,
@@ -242,13 +239,6 @@ pub struct WordingFile {
   /// The file the lines are read from; a relative one is read from the directory the settings stand in, and
   /// none reads the English default in `lang/`.
   pub file: Option<PathBuf>,
-}
-
-/// How the document tables are settled (`docs/artifact.md`, "`searches`").
-#[derive(Clone, Debug, Default, Deserialize)]
-pub struct Documents {
-  /// The prefix that marks a row naming no kind as an import; none marks no row so.
-  pub kindless_import_prefix: Option<String>,
 }
 
 /// Microsoft Graph's own address.

@@ -35,7 +35,7 @@ pub fn absent(id: i64) -> Refused {
 
 /// One document as the API answers it, refused where it does not stand.
 pub async fn document(standing: &Standing, id: i64) -> Result<documents::Row, Refused> {
-  documents::read(standing.db().await?, id).await?.ok_or_else(|| absent(id))
+  documents::read(standing.db()?, id).await?.ok_or_else(|| absent(id))
 }
 
 pub struct ListDocuments;
@@ -50,7 +50,7 @@ impl Route for ListDocuments {
     let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
     let listing = Reader::of(&call)?.listing(call.standing()).await?;
     let reader = listing.reader();
-    let (items, more) = documents::list(call.standing().db().await?, &asked, limit, &reader).await?;
+    let (items, more) = documents::list(call.standing().db()?, &asked, limit, &reader).await?;
 
     Ok(answer(StatusCode::OK, &DocumentPage { items, more }))
   }
@@ -81,7 +81,7 @@ impl Route for FileDocument {
     let owner = reader.owner()?;
     let input: DocumentInput = call.json().await?;
     let standing = call.standing();
-    let db = standing.db().await?;
+    let db = standing.db()?;
     let id = filing::file(db, &standing.places, &input, Some(owner)).await?;
     let filed = document(standing, id).await?.document;
 
@@ -147,7 +147,7 @@ impl Route for ChangeDocument {
     let id = kept(&mut call).await?;
     let change: DocumentChange = call.json().await?;
     let standing = call.standing();
-    let db = standing.db().await?;
+    let db = standing.db()?;
 
     filing::rewrite(db, &standing.places, id, &change).await?;
 
@@ -186,7 +186,7 @@ impl Route for EditDocument {
     let id = kept(&mut call).await?;
     let asked: DocumentEdits = call.json().await?;
     let standing = call.standing();
-    let db = standing.db().await?;
+    let db = standing.db()?;
 
     filing::edit(db, &standing.places, id, &asked.edits).await?;
 
@@ -218,7 +218,7 @@ crate::route!(EditDocument);
 /// One document let go of with its files, attachments, references and share link, each link a
 /// `share.deleted` and the document a `document.deleted` under the scope it was held in.
 pub async fn let_go(standing: &Standing, id: i64, scope: Option<&str>) -> Result<(), Refused> {
-  let db = standing.db().await?;
+  let db = standing.db()?;
   let folder = documents::read(db, id).await?.and_then(|row| document_folder(standing, &row));
   let tokens = documents::delete(db, id).await?;
 
@@ -300,7 +300,7 @@ pub async fn document_file(standing: &Standing, row: &documents::Row) -> Result<
 
   if hosted {
     // A page filed before its HTML was the document's own file keeps it among its attachments.
-    if let Some(kept) = attachments::first_of_kind(standing.db().await?, id, "page").await?
+    if let Some(kept) = attachments::first_of_kind(standing.db()?, id, "page").await?
       && let Ok(at) = locate(standing, row, &kept.path)
       && at.exists().await.ok().flatten().is_some()
     {
@@ -366,7 +366,7 @@ pub async fn picture(
   // A page's own file is the source of a picture written inside it.
   let path = match &row.file {
     Some(file) if inline => file.clone(),
-    _ => cover_file(standing.db().await?, id, body.as_deref()).await?.ok_or_else(none)?,
+    _ => cover_file(standing.db()?, id, body.as_deref()).await?.ok_or_else(none)?,
   };
   let at = locate(standing, &row, &path).map_err(|_| none())?;
   let step = width.map(pictures::drawn_step);

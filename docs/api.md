@@ -831,7 +831,7 @@ value is written.
 other executable, `artifact-tool`, is the tool a tool host places (「The tool a tool host places」), which no
 person runs.
 
-- **`bmo-artifact serve`** settles the document tables and answers the routes.
+- **`bmo-artifact serve`** answers the routes.
 - **`bmo-artifact migrate`** brings the database the settings name up to the schema and prints how many
   migrations it ran; the deployment and the testbed's template run it.
 - **`bmo-artifact health`** asks the service the settings name, waits for the answer however long it takes,

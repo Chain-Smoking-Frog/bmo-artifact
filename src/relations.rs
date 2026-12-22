@@ -35,7 +35,7 @@ pub async fn settle(standing: &Standing) -> Result<(), Refused> {
   }
 
   let _pass = standing.relations.lock().await;
-  let db = standing.db().await?;
+  let db = standing.db()?;
   let accounts = &standing.accounts;
 
   stream::iter(relations::missing(db).await?.into_iter().map(Ok))

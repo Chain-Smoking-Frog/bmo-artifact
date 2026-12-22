@@ -28,7 +28,7 @@ impl Route for PublishDocument {
     let owner = reader.owner()?;
     let input: DocumentInput = call.json().await?;
     let standing = call.standing();
-    let db = standing.db().await?;
+    let db = standing.db()?;
     let id = filing::file(db, &standing.places, &input, Some(owner)).await?;
     let filed = document(standing, id).await?.document;
 

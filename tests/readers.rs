@@ -208,7 +208,7 @@ async fn a_unit_files_and_owns_its_documents_and_reads_what_is_shared_with_a_uni
   // A document shared with the team above it reads to it alone; one shared beside it, and one of nobody's, not at all.
   let above = filed(&service, "Above", ("owner-key", CALLER)).await;
   let beside = filed(&service, "Beside", ("owner-key", CALLER)).await;
-  let db = service.standing.db().await.expect("the database");
+  let db = service.standing.db().expect("the database");
 
   unit_shares::add(db, above, &[TEAM], 0).await.expect("the unit share is kept");
   unit_shares::add(db, beside, &[BESIDE], 0).await.expect("the unit share is kept");

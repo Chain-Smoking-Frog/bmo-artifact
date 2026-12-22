@@ -85,7 +85,7 @@ pub async fn token_holds(
 /// link the account service does not hold or has let end opens nothing; one that does not answer refuses the whole
 /// question.
 pub async fn opened(standing: &Standing) -> Result<Vec<i64>, Refused> {
-  let live = shares::live(standing.db().await?, chrono::Utc::now().timestamp()).await?;
+  let live = shares::live(standing.db()?, chrono::Utc::now().timestamp()).await?;
   let mut documents = Vec::new();
 
   for links in live.chunks(AT_ONCE) {

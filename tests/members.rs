@@ -332,7 +332,7 @@ async fn a_document_let_go_of_takes_its_member_shares_with_it() {
     StatusCode::NO_CONTENT
   );
 
-  let db = service.standing.db().await.expect("the database");
+  let db = service.standing.db().expect("the database");
   let (left, more) = member_shares::list(db, id, None, 10).await.expect("the members read");
 
   assert_eq!((left, more), (Vec::new(), false));

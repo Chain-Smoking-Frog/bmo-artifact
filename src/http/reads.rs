@@ -42,7 +42,7 @@ impl<'a> ReadBy<'a> {
 
 /// A read of one document kept for one reader.
 pub async fn keep_read(standing: &Standing, id: i64, by: ReadBy<'_>) -> Result<(), Refused> {
-  reads::keep(standing.db().await?, id, &by.key()).await?;
+  reads::keep(standing.db()?, id, &by.key()).await?;
 
   Ok(())
 }
@@ -95,7 +95,7 @@ impl Route for ListDocumentReads {
     let asked: DocumentReadsQuery = call.query()?;
     let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
     let listing = Reader::of(&call)?.listing(call.standing()).await?;
-    let (items, more) = reads::most_read(call.standing().db().await?, limit, &listing.reader()).await?;
+    let (items, more) = reads::most_read(call.standing().db()?, limit, &listing.reader()).await?;
 
     Ok(answer(StatusCode::OK, &DocumentReadsPage { items, more }))
   }
@@ -128,7 +128,7 @@ impl Route for ListRecentReads {
     let reader = Reader::of(&call)?;
     let listing = reader.listing(call.standing()).await?;
     let by = ReadBy::of(&reader).key();
-    let (items, more) = reads::recent(call.standing().db().await?, &by, limit, &listing.reader()).await?;
+    let (items, more) = reads::recent(call.standing().db()?, &by, limit, &listing.reader()).await?;
 
     Ok(answer(StatusCode::OK, &RecentReadsPage { items, more }))
   }

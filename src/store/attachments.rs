@@ -193,42 +193,24 @@ pub async fn replace<C: ConnectionTrait>(
   Ok(kept_of(&row)?.attachment)
 }
 
-/// The rows of a file a document no longer keeps at `path` taken: its attachment row where `id` names one,
-/// and every picture row of the older pictures table kept at that path, which the tables' settling would
-/// otherwise bring back among the attachments.
-pub async fn forget<C: ConnectionTrait>(
-  db: &C,
-  document_id: i64,
-  id: Option<i64>,
-  path: &str,
-) -> Result<(), Refusal> {
-  if let Some(id) = id {
-    run(
-      db,
-      r#"DELETE FROM "archive_attachments" WHERE "search_id" = $1 AND "id" = $2"#,
-      vec![document_id.into(), id.into()],
-    )
-    .await?;
-  }
-
+/// The row of a file a document no longer keeps taken.
+pub async fn forget<C: ConnectionTrait>(db: &C, document_id: i64, id: i64) -> Result<(), Refusal> {
   run(
     db,
-    r#"DELETE FROM "search_images" WHERE "search_id" = $1 AND "path" = $2"#,
-    vec![document_id.into(), path.into()],
+    r#"DELETE FROM "archive_attachments" WHERE "search_id" = $1 AND "id" = $2"#,
+    vec![document_id.into(), id.into()],
   )
   .await?;
 
   Ok(())
 }
 
-/// Whether any row of any document, an attachment or a picture of the older pictures table, still names a file
-/// at `path`.
+/// Whether any attachment row of any document still names a file at `path`.
 pub async fn held<C: ConnectionTrait>(db: &C, path: &str) -> Result<bool, Refusal> {
   Ok(
     one(
       db,
-      r#"SELECT 1 AS "held" WHERE EXISTS (SELECT 1 FROM "archive_attachments" WHERE "path" = $1)
-                              OR EXISTS (SELECT 1 FROM "search_images" WHERE "path" = $1)"#,
+      r#"SELECT 1 AS "held" FROM "archive_attachments" WHERE "path" = $1 LIMIT 1"#,
       vec![path.into()],
     )
     .await?

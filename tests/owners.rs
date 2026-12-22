@@ -614,7 +614,7 @@ async fn a_unit_read_the_account_service_does_not_answer_is_refused() {
       .await;
   }
 
-  let db = service.standing.db().await.expect("the database");
+  let db = service.standing.db().expect("the database");
 
   unit_shares::add(db, theirs, &[COMPANY], 0).await.expect("the unit share is kept");
 

@@ -152,7 +152,7 @@ async fn edits_are_made_all_together_or_not_at_all() {
 async fn a_reader_who_reads_a_document_alone_never_edits_it_and_nobody_else_finds_it() {
   let service = service().await;
   let id = filed(&service, "Words.").await;
-  let db = service.standing.db().await.expect("the database");
+  let db = service.standing.db().expect("the database");
   let more = json!([{ "op": "append", "text": " More." }]);
 
   unit_shares::add(db, id, &[TEAM], 0).await.expect("the unit share is kept");
@@ -185,7 +185,7 @@ async fn a_documents_stream_tells_its_readers_of_its_own_changes_and_ends_once_i
   let service = service().await;
   let id = filed(&service, "Words.").await;
   let other = filed(&service, "Other words.").await;
-  let db = service.standing.db().await.expect("the database");
+  let db = service.standing.db().expect("the database");
   let part = PART.to_string();
 
   unit_shares::add(db, id, &[TEAM], 0).await.expect("the unit share is kept");

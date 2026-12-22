@@ -21,7 +21,7 @@ pub const STOPPED: &str = "the service stopped before the page was read";
 
 /// Every import a stopped process left `fetching` failed, each told as changed.
 pub async fn abandon(standing: &Standing) -> Result<(), Refused> {
-  let db = standing.db().await?;
+  let db = standing.db()?;
 
   for import in imports::abandon(db, STOPPED).await? {
     standing.events.publish(db, EventKind::ImportChanged, None, &import).await?;
@@ -32,7 +32,7 @@ pub async fn abandon(standing: &Standing) -> Result<(), Refused> {
 
 // The page read and filed, the import moved on and every change told.
 async fn run(standing: Arc<Standing>, asked: imports::Asked) -> Result<(), Refused> {
-  let db = standing.db().await?;
+  let db = standing.db()?;
   let scope = asked.scope.as_deref();
   let read = import_page(
     db,
@@ -91,7 +91,7 @@ impl Route for MakeImport {
     let reader = Reader::of(&call)?;
     let owner = reader.owner()?;
     let standing = call.shared();
-    let db = standing.db().await?;
+    let db = standing.db()?;
     let asked = imports::insert(db, &input, owner).await?;
     let made = asked.import.clone();
 
@@ -104,7 +104,7 @@ impl Route for MakeImport {
 
       if let Err(why) = run(Arc::clone(&standing), asked).await {
         // Whatever stopped the reading short still ends the import, so nobody waits on it.
-        if let Ok(db) = standing.db().await
+        if let Ok(db) = standing.db()
           && let Ok(Some(import)) = imports::settle(db, id, Err(&why.error)).await
         {
           let _ = standing.events.publish(db, EventKind::ImportChanged, None, &import).await;
@@ -142,7 +142,7 @@ impl Route for ReadImport {
     // An owner reads the imports it asked for alone; any other reads to it as one that does not stand, and so does
     // every import to a call naming no owner.
     let owner = reader.owner().ok();
-    let asked = imports::read(call.standing().db().await?, id)
+    let asked = imports::read(call.standing().db()?, id)
       .await?
       .filter(|asked| owner.is_some() && asked.owned_by() == owner)
       .ok_or_else(|| Refusal::absent(format!("there is no import {id}")))?;

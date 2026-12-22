@@ -58,7 +58,7 @@ impl Route for CountAccountRemoval {
     administrator(&call).await?;
     let account = key(&mut call, "account").await?.to_string();
     let reads = ReadBy::Account(&account).key();
-    let counts = removal::account_held(call.standing().db().await?, &account, &reads).await?;
+    let counts = removal::account_held(call.standing().db()?, &account, &reads).await?;
     Ok(answer(StatusCode::OK, &RemovalCounts { counts }))
   }
 
@@ -88,7 +88,7 @@ impl Route for RemoveAccount {
     administrator(&call).await?;
     let account = key(&mut call, "account").await?.to_string();
     let standing = call.standing();
-    let db = standing.db().await?;
+    let db = standing.db()?;
     let reads = ReadBy::Account(&account).key();
     let mut removed = AccountHeld {
       documents: let_go_of(standing, removal::owned(db, &account).await?).await?,
@@ -128,7 +128,7 @@ impl Route for CountUnitRemoval {
     call.query::<UnitRemovalQuery>()?;
     let unit = key(&mut call, "unit").await?;
     let reads = ReadBy::Unit(unit).key();
-    let counts = removal::unit_held(call.standing().db().await?, unit, &reads).await?;
+    let counts = removal::unit_held(call.standing().db()?, unit, &reads).await?;
     Ok(answer(StatusCode::OK, &RemovalCounts { counts }))
   }
 
@@ -161,7 +161,7 @@ impl Route for RemoveUnit {
     call.query::<UnitRemovalQuery>()?;
     let unit = key(&mut call, "unit").await?;
     let standing = call.standing();
-    let db = standing.db().await?;
+    let db = standing.db()?;
     let reads = ReadBy::Unit(unit).key();
     let mut removed = UnitHeld {
       documents: let_go_of(standing, removal::owned_by_unit(db, unit).await?).await?,

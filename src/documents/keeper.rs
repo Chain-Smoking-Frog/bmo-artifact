@@ -159,7 +159,6 @@ pub async fn replace<C: ConnectionTrait>(
   .await?;
 
   if old.path != path {
-    attachments::forget(db, document_id, None, &old.path).await?;
     let_go_of(db, places, document_id, &old.path).await?;
   }
 
@@ -177,7 +176,7 @@ pub async fn remove<C: ConnectionTrait>(
     .await?
     .ok_or_else(|| Refusal::absent(format!("document {document_id} keeps no attachment {id}")))?;
 
-  attachments::forget(db, document_id, Some(id), &old.path).await?;
+  attachments::forget(db, document_id, id).await?;
   let_go_of(db, places, document_id, &old.path).await?;
 
   Ok(old.attachment)

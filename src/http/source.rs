@@ -62,7 +62,7 @@ impl Route for SourceFind {
       ..DocumentsQuery::default()
     };
     let limit = asked.limit.unwrap_or(20).clamp(1, FIND_MOST);
-    let (found, _) = documents::list(call.standing().db().await?, &filter, limit, &reader).await?;
+    let (found, _) = documents::list(call.standing().db()?, &filter, limit, &reader).await?;
     let items: Vec<Value> = found
       .into_iter()
       .map(|document| json!({ "ref": document.id.to_string(), "title": document.title, "summary": document.description }))

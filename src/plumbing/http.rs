@@ -19,7 +19,7 @@ use sea_orm::DatabaseConnection;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
-use tokio::sync::{Mutex, OnceCell, watch};
+use tokio::sync::{Mutex, watch};
 
 use crate::accounts::Accounts;
 use crate::console;
@@ -37,7 +37,6 @@ use crate::readings::ReadingKey;
 use crate::settings::Settings;
 use crate::share_passes::{Attempts, PassKey};
 use crate::signing::NoServiceToken;
-use crate::store::documents::settle;
 use crate::wire::OWNER_UNIT_HEADER;
 use crate::wording::{Wording, WordingError};
 
@@ -252,8 +251,6 @@ pub struct Standing {
   pub office: Arc<Office>,
   // The server's stop, raised once when it is asked to end.
   stop: Arc<watch::Sender<bool>>,
-  // Whether the document tables have been settled in this process.
-  settled: Arc<OnceCell<()>>,
   /// Held while the relations the documents call for are written to the account service, so one pass at a time
   /// reads what is written (`crate::relations`).
   pub relations: Arc<Mutex<()>>,
@@ -331,7 +328,6 @@ impl Standing {
       attempts: Arc::default(),
       office,
       stop: Arc::new(watch::channel(false).0),
-      settled: Arc::default(),
       relations: Arc::default(),
     })
   }
@@ -355,15 +351,9 @@ impl Standing {
     }
   }
 
-  /// The database, its document tables settled before the first statement asked of them
-  /// (`docs/layout.md`, "Storage").
-  pub async fn db(&self) -> Result<&DatabaseConnection, Refused> {
-    let db = self.archive.db().map_err(Refusal::from)?;
-    let prefix = self.settings.documents.kindless_import_prefix.as_deref();
-
-    self.settled.get_or_try_init(|| settle(db, prefix)).await.map_err(Refused::from)?;
-
-    Ok(db)
+  /// The database, opened on the first statement asked of it.
+  pub fn db(&self) -> Result<&DatabaseConnection, Refused> {
+    Ok(self.archive.db().map_err(Refusal::from)?)
   }
 }
 

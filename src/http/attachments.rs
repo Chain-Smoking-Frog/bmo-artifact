@@ -29,7 +29,7 @@ pub async fn attachment_page(standing: &Standing, id: i64, asked: &PageQuery) ->
 
   document(standing, id).await?;
 
-  let (kept, more) = attachments::list(standing.db().await?, id, asked.after, limit).await?;
+  let (kept, more) = attachments::list(standing.db()?, id, asked.after, limit).await?;
 
   Ok(answer(
     StatusCode::OK,
@@ -49,7 +49,7 @@ pub async fn attachment_bytes(
   reach: &Reach,
 ) -> Result<Response, Refused> {
   let row = document(standing, id).await?;
-  let kept = attachments::read(standing.db().await?, id, attachment)
+  let kept = attachments::read(standing.db()?, id, attachment)
     .await?
     .ok_or_else(|| Refusal::absent(format!("document {id} keeps no attachment {attachment}")))?;
   let at = locate(standing, &row, &kept.path)
@@ -105,7 +105,7 @@ impl Route for Attach {
     let standing = call.standing();
     let owner = document(standing, id).await?.document;
     let bytes = decoded(&input.content)?;
-    let db = standing.db().await?;
+    let db = standing.db()?;
     let kept = keep(
       db,
       &standing.places,
@@ -215,7 +215,7 @@ impl Route for ReplaceAttachment {
     }
 
     let owner = document(standing, id).await?.document;
-    let db = standing.db().await?;
+    let db = standing.db()?;
     let replaced = replace(
       db,
       &standing.places,
@@ -271,7 +271,7 @@ impl Route for RemoveAttachment {
     let attachment = call.path_id("attachmentId").await?;
     let standing = call.standing();
     let owner = document(standing, id).await?.document;
-    let db = standing.db().await?;
+    let db = standing.db()?;
     let removed = remove(db, &standing.places, id, attachment).await?;
 
     standing

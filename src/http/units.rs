@@ -182,7 +182,7 @@ impl Route for ListUnits {
     let id = kept(&mut call).await?;
     let asked: PageQuery = call.query()?;
     let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
-    let (items, more) = unit_shares::list(call.standing().db().await?, id, asked.after, limit).await?;
+    let (items, more) = unit_shares::list(call.standing().db()?, id, asked.after, limit).await?;
 
     Ok(answer(StatusCode::OK, &UnitSharePage { items, more }))
   }
@@ -219,7 +219,7 @@ impl Route for ShareWithUnits {
 
     of_owners_company(call.standing(), id, &asked.units).await?;
 
-    let items = unit_shares::add(call.standing().db().await?, id, &asked.units, now_ms()).await?;
+    let items = unit_shares::add(call.standing().db()?, id, &asked.units, now_ms()).await?;
 
     Ok(answer(StatusCode::OK, &UnitSharePage { items, more: false }))
   }
@@ -258,7 +258,7 @@ impl Route for RemoveUnit {
     let id = kept(&mut call).await?;
     let unit = call.path_id("unit").await?;
 
-    if !unit_shares::remove(call.standing().db().await?, id, unit).await? {
+    if !unit_shares::remove(call.standing().db()?, id, unit).await? {
       return Err(Refusal::absent(format!("document {id} is not shared with unit {unit}")).into());
     }
 

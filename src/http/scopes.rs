@@ -19,7 +19,7 @@ fn scope_parameter() -> serde_json::Value {
 
 // What a scope holds, refused where it holds nothing.
 async fn held(standing: &Standing, scope: &str) -> Result<ScopeCounts, Refused> {
-  let counts = scopes::counts(standing.db().await?, scope).await?;
+  let counts = scopes::counts(standing.db()?, scope).await?;
 
   if counts == ScopeCounts::default() {
     return Err(Refusal::absent(format!("nothing is held under the scope {scope:?}")).into());
@@ -90,7 +90,7 @@ impl Route for ReleaseScope {
       ));
     }
 
-    let db = standing.db().await?;
+    let db = standing.db()?;
 
     for id in scopes::documents(db, &scope).await? {
       let_go(standing, id, Some(&scope)).await?;

@@ -1,6 +1,5 @@
-//! The rows a document is written and read as (`docs/artifact.md`, "Where it lives"): the document tables
-//! settled once a process opens them, a document's row read as the API answers it, the list with its
-//! filters, a row filed and rewritten, its body as its one finding, and a document let go of.
+//! The rows a document is written and read as (`docs/artifact.md`, "Where it lives"): a document's row
+//! read as the API answers it, the list with its filters, a row filed and rewritten, its body as its one finding, and a document let go of.
 
 use sea_orm::{ConnectionTrait, QueryResult, Value};
 
@@ -11,45 +10,8 @@ use crate::kinds;
 use crate::plumbing::refusal::Refusal;
 use crate::wire::{Document, DocumentsQuery, LabelValue, Labels};
 
-/// The writer every search and import written before the kind was kept is recorded under.
-pub const SEARCHER: &str = "searcher";
-
 /// The longest phrase a search reads.
 pub const PHRASE_LENGTH: usize = 200;
-
-/// The document tables settled: a row that names no kind given its kind and its writer, an import where
-/// its question opens with `kindless_import_prefix`, and every picture of `search_images` not yet among the
-/// attachments copied there as an image named by its file, with no place.
-pub async fn settle<C: ConnectionTrait>(
-  db: &C,
-  kindless_import_prefix: Option<&str>,
-) -> Result<(), Refusal> {
-  run(
-    db,
-    r#"UPDATE "searches"
-         SET "kind" = CASE WHEN $1::text IS NOT NULL AND starts_with("query", $1::text) THEN 'import' ELSE 'search' END,
-             "author" = COALESCE("author", $2),
-             "actor_name" = COALESCE("actor_name", "author", $2)
-       WHERE "kind" IS NULL"#,
-    vec![kindless_import_prefix.map(str::to_owned).into(), SEARCHER.into()],
-  )
-  .await?;
-  run(
-    db,
-    r#"INSERT INTO "archive_attachments" ("search_id", "media", "url", "path", "type", "bytes", "name", "place", "kept_at")
-       SELECT i."search_id", 'image', i."url", i."path", i."type", i."bytes", regexp_replace(i."path", '^.*/', ''), NULL,
-              i."kept_at"
-         FROM "search_images" i
-        WHERE NOT EXISTS (
-          SELECT 1 FROM "archive_attachments" a WHERE a."search_id" = i."search_id" AND a."path" = i."path"
-        )
-       ON CONFLICT ("search_id", "path") DO NOTHING"#,
-    Vec::new(),
-  )
-  .await?;
-
-  Ok(())
-}
 
 // Whether the document `d` keeps a picture: what its `hasPicture` says and the list's `picture` holds it to.
 macro_rules! keeps_picture {

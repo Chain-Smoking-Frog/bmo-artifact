@@ -36,10 +36,6 @@ data_root = "data"
 # The document wording file is the English default in lang/ until `file` names another.
 [wording]
 
-# The prefix that marks a row naming no kind as an import is `kindless_import_prefix` here; a deployment
-# whose rows were written before the kind was kept sets it.
-[documents]
-
 # A SharePoint place reaches Microsoft Graph at `graph`, its own address until another is named, with a token
 # borrowed through an optional page-token service's page token road at `tokens`, presenting this service's own caller `token`; a
 # deployment sets both, and none is named until it does.

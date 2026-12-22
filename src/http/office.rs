@@ -56,7 +56,7 @@ async fn kept_file(
   attachment: i64,
 ) -> Result<(attachments::Kept, crate::places::Located), Refused> {
   let row = document(standing, id).await?;
-  let kept = attachments::read(standing.db().await?, id, attachment)
+  let kept = attachments::read(standing.db()?, id, attachment)
     .await?
     .ok_or_else(|| Refusal::absent(format!("document {id} keeps no attachment {attachment}")))?;
   let at = locate(standing, &row, &kept.path)?;
@@ -515,7 +515,7 @@ async fn save(mut call: Call, id: i64, attachment: i64, access: Access) -> Resul
     .map_err(|_| Refused::from(Refusal::too_large(format!("the body is over {BODY_LIMIT} bytes"))))?;
   let standing = call.standing();
   let owner = document(standing, id).await?.document;
-  let db = standing.db().await?;
+  let db = standing.db()?;
   let replaced = replace(
     db,
     &standing.places,
