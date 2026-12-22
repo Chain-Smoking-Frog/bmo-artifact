@@ -1,5 +1,5 @@
-//! The service as a project's source (`docs/api.md`, "As a project's source"): the three reads bmo-project's
-//! source contract asks, each for the account reader `Owner-Key` names, over the documents that reader reaches.
+//! The service's linked reads (`docs/api.md`, "Linked documents"): find, resolve and read, each for the account
+//! reader `Owner-Key` names, over the documents that reader reaches, under `/links` and under `/project-source`.
 
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
@@ -17,7 +17,7 @@ use crate::plumbing::openapi::{Operation, json_answer, json_body, query};
 use crate::store::documents;
 use crate::wire::DocumentsQuery;
 
-/// The one kind of thing the service lets a project link.
+/// The one kind of thing the service lets others link.
 const KIND: &str = "artifact";
 /// The most a find answers.
 const FIND_MOST: i64 = 50;
@@ -28,7 +28,7 @@ const READ_MOST: usize = 100_000;
 fn reader(call: &Call) -> Result<Reader, Refused> {
   match Reader::of(call)? {
     Reader::Account(account) if !account.key.is_empty() => Ok(Reader::Account(account)),
-    _ => Err(Refusal::forbidden("a project source read names its reader in Owner-Key").into()),
+    _ => Err(Refusal::forbidden("a linked read names its reader in Owner-Key").into()),
   }
 }
 
@@ -43,11 +43,12 @@ pub struct SourceFindQuery {
   pub limit: Option<i64>,
 }
 
-pub struct SourceFind;
+pub struct SourceFind<const LINKED: bool>;
 
-impl Route for SourceFind {
+impl<const LINKED: bool> Route for SourceFind<LINKED> {
   const METHOD: Method = Method::GET;
-  const PATH: &'static str = "/project-source/find";
+  const PATH: &'static str = if LINKED { "/links/find" } else { "/project-source/find" };
+  const LINK_READ: bool = LINKED;
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let reader = reader(&call)?;
@@ -73,9 +74,9 @@ impl Route for SourceFind {
 
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
     Operation {
-      id: "findProjectSource",
-      tag: "project-source",
-      summary: "The reader's documents saying the words, for a project's picker.",
+      id: if LINKED { "findLinks" } else { "findProjectSource" },
+      tag: if LINKED { "links" } else { "project-source" },
+      summary: "The reader's documents saying the words, for a picker of links.",
       parameters: query::<SourceFindQuery>(generator),
       body: None,
       answers: vec![(200, json_answer::<Value>(generator))],
@@ -84,7 +85,8 @@ impl Route for SourceFind {
   }
 }
 
-crate::route!(SourceFind);
+crate::route!(SourceFind::<false>);
+crate::route!(SourceFind::<true>);
 
 /// What a resolve asks.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -93,11 +95,12 @@ pub struct SourceResolving {
   pub refs: Vec<String>,
 }
 
-pub struct SourceResolve;
+pub struct SourceResolve<const LINKED: bool>;
 
-impl Route for SourceResolve {
+impl<const LINKED: bool> Route for SourceResolve<LINKED> {
   const METHOD: Method = Method::POST;
-  const PATH: &'static str = "/project-source/resolve";
+  const PATH: &'static str = if LINKED { "/links/resolve" } else { "/project-source/resolve" };
+  const LINK_READ: bool = LINKED;
   const READS: bool = true;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
@@ -130,9 +133,9 @@ impl Route for SourceResolve {
 
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
     Operation {
-      id: "resolveProjectSource",
-      tag: "project-source",
-      summary: "Each document as the reader may see it, for a project's items.",
+      id: if LINKED { "resolveLinks" } else { "resolveProjectSource" },
+      tag: if LINKED { "links" } else { "project-source" },
+      summary: "Each document as the reader may see it, for the items that link it.",
       parameters: Vec::new(),
       body: json_body::<SourceResolving>(generator),
       answers: vec![(200, json_answer::<Value>(generator))],
@@ -141,7 +144,8 @@ impl Route for SourceResolve {
   }
 }
 
-crate::route!(SourceResolve);
+crate::route!(SourceResolve::<false>);
+crate::route!(SourceResolve::<true>);
 
 /// What a read asks.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -151,11 +155,12 @@ pub struct SourceReadQuery {
   pub reference: String,
 }
 
-pub struct SourceRead;
+pub struct SourceRead<const LINKED: bool>;
 
-impl Route for SourceRead {
+impl<const LINKED: bool> Route for SourceRead<LINKED> {
   const METHOD: Method = Method::GET;
-  const PATH: &'static str = "/project-source/read";
+  const PATH: &'static str = if LINKED { "/links/read" } else { "/project-source/read" };
+  const LINK_READ: bool = LINKED;
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let reader = reader(&call)?;
@@ -191,9 +196,9 @@ impl Route for SourceRead {
 
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
     Operation {
-      id: "readProjectSource",
-      tag: "project-source",
-      summary: "A document's words as plain text, for an agent working from a project.",
+      id: if LINKED { "readLink" } else { "readProjectSource" },
+      tag: if LINKED { "links" } else { "project-source" },
+      summary: "A document's words as plain text, for an agent working from a link.",
       parameters: query::<SourceReadQuery>(generator),
       body: None,
       answers: vec![(200, json_answer::<Value>(generator))],
@@ -202,4 +207,5 @@ impl Route for SourceRead {
   }
 }
 
-crate::route!(SourceRead);
+crate::route!(SourceRead::<false>);
+crate::route!(SourceRead::<true>);

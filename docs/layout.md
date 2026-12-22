@@ -34,6 +34,7 @@ src/
   events.rs                the event kinds and the publisher every change goes through
   reader.rs                the page reader, over bmo-explorer's client
   accounts.rs              the account service, over bmo-web's client: the units a reader stands under, a company and its tree, the storage setting, a caller's key asked, the design declared
+  attach.rs                the attachment the service states: what others may link to it, and its words in each language
   designed.rs              the relations of `relations.toml`, compiled in and declared, and the key the service calls under
   links.rs                 a share link, a reading and an office token as links of the account service's: written when issued, asked when presented
   wording.rs               the document wording file and its English default
@@ -321,9 +322,9 @@ deployment links, enables and restarts it.
 ## Dependency check
 
 - **Allowed.** `Cargo.toml` and `client/package.json` may name `bmo-app-transport`, `bmo-chat`,
-  `bmo-chat-client`, `bmo-console-face` and `bmo-ui` among internal dependencies, and the published clients of
+  `bmo-chat-client`, `bmo-console-face`, `bmo-ui` and `bmo-app-attach` among internal dependencies, and the published clients of
   the units this service calls, `bmo-explorer`, `bmo-node-client` and bmo-web's `bmo-web-client`;
-  `bmo-app-transport`, `bmo-console-face`, `bmo-explorer`, `bmo-node-client` and `bmo-web-client` are taken
+  `bmo-app-attach`, `bmo-app-transport`, `bmo-console-face`, `bmo-explorer`, `bmo-node-client` and `bmo-web-client` are taken
   from their checkouts beside this repository's. No other `bmo-*` package.
 - **Enforced.** A test in `tests/` fails the moment any other internal name appears in any `Cargo.toml` or
   `package.json` of the repository, or as the first segment of a path in a Rust file. A manifest's path

@@ -2,6 +2,7 @@
   "artifact": {
     "title": {
       "screen": "Artifact",
+      "linked": "Document",
       "instruction": "Instruction",
       "references_count": "Referred pages {n}",
       "source": "Source {mark}",

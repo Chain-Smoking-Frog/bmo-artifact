@@ -33,6 +33,8 @@ axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 async-trait = "0.1.92"
 # A share link's token, and the bytes a tool or an attachment carries.
 base64 = "0.22.1"
+# The client the service states its attachment through.
+bmo-app-attach = { path = "../../base/app-sdk/crates/attach" }
 # The road between units of one machine: the socket beside this service's port, and the socket beside each unit it calls.
 bmo-app-transport = { path = "../../base/app-sdk/crates/transport", features = ["serve"] }
 # The console face: the manifest, the bundle's files and their guard, by bmo-ui's console contract.

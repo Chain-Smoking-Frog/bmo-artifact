@@ -275,6 +275,85 @@ async fn the_project_units_declared_lines_reach_the_source_reads_and_write_nothi
 }
 
 #[tokio::test]
+async fn any_registered_units_key_reads_the_named_readers_documents_under_links_and_nothing_else() {
+  let directory = directory_with_keys();
+  let service = standing_for(&directory).await;
+
+  // A unit no line of the declaration names.
+  directory.key("unnamed-key", "unnamed");
+  for line in declared().unwrap().iter().filter(|line| line.subject == "service:*") {
+    directory.relate(&line.subject, &line.relation, &line.object);
+  }
+
+  let filed = |owner: &'static str| {
+    let service = &service;
+    let document = json!({ "kind": "record", "title": "Launch plan", "body": "Words.", "actorName": "tester", "labels": {} });
+
+    async move {
+      service.filed(document, &[("owner-key", owner)]).await["id"]
+        .as_i64()
+        .expect("an id")
+        .to_string()
+    }
+  };
+  let mine = filed("5").await;
+  let theirs = filed("6").await;
+  let reader = [("owner-key", "5")];
+  let asked = |method: Method, uri: String, body: Option<serde_json::Value>| {
+    let service = &service;
+
+    async move { service.call_by(Some("unnamed-key"), method, &uri, body, &[("owner-key", "5")]).await }
+  };
+
+  let found = asked(Method::GET, "/links/find?kind=artifact".to_owned(), None).await.json();
+  let resolved = asked(Method::POST, "/links/resolve".to_owned(), Some(json!({ "refs": [mine, theirs] })))
+    .await
+    .json();
+
+  assert_eq!(found["items"].as_array().expect("items").len(), 1);
+  assert_eq!(found["items"][0]["ref"], mine.as_str());
+  assert_eq!(resolved["items"][0]["state"], "ok");
+  assert_eq!(resolved["items"][1]["state"], "refused");
+  assert_eq!(asked(Method::GET, format!("/links/read?ref={mine}"), None).await.status, StatusCode::OK);
+  assert_eq!(
+    asked(Method::GET, format!("/links/read?ref={theirs}"), None).await.status,
+    StatusCode::NOT_FOUND
+  );
+
+  let find = "/links/find";
+
+  for (key, headers) in [
+    ("no-such-key", &reader[..]),
+    ("unnamed-key", &[][..]),
+    ("unnamed-key", &[("owner-key", "five")][..]),
+    ("unnamed-key", &[("owner-unit", "7")][..]),
+  ] {
+    assert_eq!(
+      call(&service, Some(key), Method::GET, find, headers).await,
+      StatusCode::FORBIDDEN,
+      "{headers:?}"
+    );
+  }
+
+  for path in ["/documents", "/project-source/find"] {
+    assert_eq!(
+      call(&service, Some("unnamed-key"), Method::GET, path, &reader).await,
+      StatusCode::FORBIDDEN,
+      "{path}"
+    );
+  }
+}
+
+#[test]
+fn the_attachment_offers_the_documents_as_a_kind_with_a_tab() {
+  let offer = bmo_artifact::attach::offer().expect("every language holds its words");
+
+  assert!(offer.name.contains_key("en"));
+  assert_eq!(offer.links.len(), 1);
+  assert_eq!((offer.links[0].kind.as_str(), offer.links[0].tab), ("artifact", true));
+}
+
+#[tokio::test]
 async fn a_key_may_not_act_for_an_account_it_holds_no_right_for() {
   let directory = directory_with_keys();
   let service = standing_for(&directory).await;

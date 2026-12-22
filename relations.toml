@@ -195,3 +195,10 @@ subject = "service:project"
 relation = "act_for"
 object = "artifact/user:*"
 why = "Names the reader in Owner-Key: the project unit reads each source as the person opening the project."
+
+# What attaches (bmo-app-sdk's docs/attach.md): any registered unit reads the documents of the reader it names.
+[[relation]]
+subject = "service:*"
+relation = "viewer"
+object = "artifact/link-read:root"
+why = "Any registered unit finds, resolves and reads a document of the reader's to link it."

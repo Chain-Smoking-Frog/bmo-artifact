@@ -10,6 +10,7 @@ use clap::Args;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
+use crate::attach;
 use crate::client::ArtifactClient;
 use crate::designed;
 use crate::http::imports::abandon;
@@ -135,22 +136,6 @@ impl Verb for Serve {
       }
     });
 
-    // The relations the design needs are declared as soon as the account service answers; a refusal is said once.
-    if key.is_some() {
-      let accounts = standing.accounts.clone();
-
-      tokio::spawn(async move {
-        let declared = match designed::declared() {
-          Ok(lines) => designed::declare(&accounts, lines, designed::PAUSE).await,
-          Err(why) => Err(why),
-        };
-
-        if let Err(why) = declared {
-          eprintln!("the relations the design needs were not declared: {why}");
-        }
-      });
-    }
-
     match &standing.console {
       Ok(Some(_)) => {}
       Ok(None) => eprintln!("no console token is set; the service serves no console face"),
@@ -161,6 +146,7 @@ impl Verb for Serve {
     }
 
     let stopping = standing.clone();
+    let standing_accounts = standing.accounts.clone();
     let router = router(standing).map_err(|faults| {
       VerbError::Refused(format!("the routes cannot be served: {}", faults.join("; ")))
     })?;
@@ -169,6 +155,29 @@ impl Verb for Serve {
       .map_err(|why| VerbError::Refused(format!("{listen} cannot be listened on: {why}")))?;
 
     eprintln!("bmo-artifact {} listens on {listen}", crate::VERSION);
+
+    // The relations the design needs are declared as soon as the account service answers, and the attachment is
+    // stated after them, so no unit links a read it is not yet let through to; a refusal is said once.
+    if let Some(key) = key {
+      let accounts = standing_accounts;
+      let listening = listener.local_addr().unwrap_or(listen);
+      let settings = shell.settings.accounts.clone();
+
+      tokio::spawn(async move {
+        let declared = match designed::declared() {
+          Ok(lines) => designed::declare(&accounts, lines, designed::PAUSE).await,
+          Err(why) => Err(why),
+        };
+
+        if let Err(why) = declared {
+          eprintln!("the relations the design needs were not declared: {why}");
+        }
+
+        if let Err(why) = attach::announce(&settings, &key, listening, designed::PAUSE).await {
+          eprintln!("the attachment was not stated: {why}");
+        }
+      });
+    }
 
     // Both roads answer this router: the address configured, and the machine's socket beside its port.
     bmo_app_transport::serving(listener, router)

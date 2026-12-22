@@ -558,8 +558,10 @@ async fn check_caller(
   }
 
   let caller = directory.keys.lock().expect("the keys").get(&asked.key).cloned();
+  // A line for `service:*` holds for every registered unit, never to act for one.
   let holds = caller.as_ref().is_some_and(|namespace| {
     directory.holds(&format!("service:{namespace}"), &asked.relation, &asked.object)
+      || asked.relation != "act_for" && directory.holds("service:*", &asked.relation, &asked.object)
   });
 
   Json(CallerAnswer { caller, holds }).into_response()

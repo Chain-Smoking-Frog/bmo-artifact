@@ -22,12 +22,12 @@ quick = ["layout", "dependencies", "language", "cargo-profile", "shared-versions
 # allowed none, and a settle lowers the ledger to what each file holds now (the testbed's
 # docs/checks.md, the language check).
 language_ledger = "language-ledger.json"
-# The base libraries, bmo-app-transport, whose road a call to a unit standing on this machine takes,
+# The base libraries, bmo-app-attach, the client the service states its attachment through, bmo-app-transport, whose road a call to a unit standing on this machine takes,
 # bmo-chat's console face among them, bmo-explorer, whose published client crate the
 # imports read pages through, bmo-web-client, bmo-web's published client crate the readers' units are
 # asked through, and bmo-node-client, bmo-node's published client crate a synced place commands and moves
 # files through.
-base_libraries = ["bmo-app-transport", "bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui", "bmo-explorer", "bmo-node-client", "bmo-web-client"]
+base_libraries = ["bmo-app-attach", "bmo-app-transport", "bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui", "bmo-explorer", "bmo-node-client", "bmo-web-client"]
 
 # The repository whose root holds the shared versions the manifests and the lock hold to.
 [check.shared_versions]
@@ -140,6 +140,20 @@ set -eu
 brain="$HOME/.local/share/bmo-brain/deploy/bin/bmo-brain"
 [ -x "$brain" ] || exit 0
 "$brain" holder withdraw artifact
+'''
+
+# The attachment withdrawn from the account service when the service is taken off this machine (bmo-app-sdk's
+# docs/attach.md, 「Removal」); a machine that names no account service passes. The token goes to the request on
+# standard input and never stands in a command line.
+[[deploy.step]]
+id = "attachment-withdraw"
+phase = "removal"
+command = '''
+set -eu
+accounts="${BMO_DATA_DIR:-$HOME/.local/share/bmo/data}/env/web.env"
+[ -f "$accounts" ] || exit 0
+sed -n 's/^WEB_TOKEN=\(.*\)/header = "Authorization: Bearer \1"/p' "$accounts" |
+  curl -fsS --noproxy '*' -K - -X DELETE "$(sed -n 's/^WEB_ADDRESS=//p' "$accounts")/attachments/artifact"
 '''
 
 # the release a person's machine runs, packed as an artifact (bmo-testbed's docs/artifacts.md)

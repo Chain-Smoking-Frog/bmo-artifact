@@ -2,6 +2,7 @@
   "artifact": {
     "title": {
       "screen": "Artifact",
+      "linked": "文档",
       "instruction": "指令",
       "references_count": "参考页面 {n}",
       "source": "来源 {mark}",

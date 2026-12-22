@@ -101,6 +101,8 @@ pub trait Route: Send + Sync + 'static {
   const ADMISSION: Admission = Admission::Bearer;
   /// Whether it only reads under a method that writes: a unit's key is then asked `viewer`.
   const READS: bool = false;
+  /// Whether it is a linked read: a unit's key is judged on the linked reads alone, never on acting for its reader.
+  const LINK_READ: bool = false;
 
   fn answer(&self, call: Call) -> impl Future<Output = Result<Response, Refused>> + Send;
 
@@ -117,6 +119,7 @@ pub trait Answers: Send + Sync {
   fn console(&self) -> ConsoleReach;
   fn admission(&self) -> Admission;
   fn reads(&self) -> bool;
+  fn link_read(&self) -> bool;
   fn answer(&self, call: Call) -> Answering<'_>;
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation;
 }
@@ -140,6 +143,10 @@ impl<R: Route> Answers for R {
 
   fn reads(&self) -> bool {
     R::READS
+  }
+
+  fn link_read(&self) -> bool {
+    R::LINK_READ
   }
 
   fn answer(&self, call: Call) -> Answering<'_> {
@@ -470,13 +477,20 @@ fn forbidden(error: &str) -> Refused {
   Refused::new(StatusCode::FORBIDDEN, "forbidden", error)
 }
 
+// The registered route a call matched.
+fn route_of(request: &Request) -> Option<&'static dyn Answers> {
+  let matched = request.extensions().get::<MatchedPath>().map(MatchedPath::as_str);
+
+  routes().find(|route| route.method() == *request.method() && Some(route.path()) == matched)
+}
+
 // The relation a call asks of a unit's key: its method's, or `viewer` where the route it matched only reads.
 fn relation_of(request: &Request) -> &'static str {
-  let matched = request.extensions().get::<MatchedPath>().map(MatchedPath::as_str);
-  let reads = routes()
-    .any(|route| route.reads() && route.method() == *request.method() && Some(route.path()) == matched);
-
-  if reads { "viewer" } else { relation_for(request.method()) }
+  if route_of(request).is_some_and(Answers::reads) {
+    "viewer"
+  } else {
+    relation_for(request.method())
+  }
 }
 
 // What a call says of itself that a key is judged by: the relation it asks and its path, and the account or the
@@ -489,6 +503,7 @@ struct Asked {
   account: Option<String>,
   /// The unit named in `Owner-Unit`, where it is a positive whole number.
   unit: Option<i64>,
+  link_read: bool,
 }
 
 impl Asked {
@@ -505,6 +520,7 @@ impl Asked {
       unit: text(OWNER_UNIT_HEADER)
         .and_then(|unit| unit.trim().parse().ok())
         .filter(|unit| *unit > 0),
+      link_read: route_of(request).is_some_and(Answers::link_read),
     }
   }
 }
@@ -515,6 +531,18 @@ impl Asked {
 // to act for it. A key the account service does not know holds nothing and is refused 403.
 async fn keyed(standing: &Standing, key: &str, asked: Asked) -> Result<Credential, Refused> {
   let accounts = &standing.accounts;
+  // A linked read is the key's own to make, for whatever reader it names: the service decides what that reader sees.
+  if asked.link_read {
+    if !accounts.caller_holds(key, "viewer", designed::LINK_READS).await? {
+      return Err(forbidden("the key holds no relation that reaches this route"));
+    }
+
+    return match asked.account {
+      Some(_) => Ok(Credential::Service),
+      None => Err(forbidden("a linked read names its reader in Owner-Key")),
+    };
+  }
+
   let relation = asked.relation;
   let documents = designed::documents();
   let mut classes = Vec::new();

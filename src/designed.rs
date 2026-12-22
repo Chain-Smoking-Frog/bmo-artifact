@@ -25,6 +25,9 @@ pub const SCREENS: &str = "artifact/screen:*";
 /// The object standing for the health route.
 pub const HEALTH: &str = "artifact/health:root";
 
+/// The object standing for the three linked reads, judged on the key alone.
+pub const LINK_READS: &str = "artifact/link-read:root";
+
 /// How long a declaration waits before it asks the account service again, where that did not answer.
 pub const PAUSE: Duration = Duration::from_secs(5);
 

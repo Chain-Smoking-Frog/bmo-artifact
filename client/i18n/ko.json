@@ -2,6 +2,7 @@
   "artifact": {
     "title": {
       "screen": "아티팩트",
+      "linked": "문서",
       "instruction": "지시문",
       "references_count": "참조 페이지 {n}",
       "source": "출처 {mark}",

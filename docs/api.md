@@ -148,11 +148,11 @@ key holding one on the screens (「Callers」).
   account service does not answer, 502 `upstream-failed`.
 - **The console face answers a key as it answers its token:** a bearer it does not admit, an unknown key among
   them, is refused 401 `unauthorized` there.
-- **The relation asked is the route's:** `viewer` for `GET`, `HEAD`, `OPTIONS` and `POST /project-source/resolve`,
-  which only reads, `editor` for any other call, on
+- **The relation asked is the route's:** `viewer` for `GET`, `HEAD`, `OPTIONS`, `POST /project-source/resolve` and
+  `POST /links/resolve`, which only read, `editor` for any other call, on
   `artifact/screen:*` for the console's screens, which makes the call the console's under the face's guard, and on
   `artifact/document:*` for every other unit, which makes it the service's. `GET /health` is also open to a unit
-  holding `viewer` on `artifact/health:root`.
+  holding `viewer` on `artifact/health:root`. The `/links` routes are asked otherwise (「Linked documents」).
 - **A call that names an account or a unit it acts for** needs that right too: `act_for` on `artifact/user:<key>`
   for `Owner-Key`, and for `Owner-Unit` on `artifact/unit:<number>`; the console never acts for a unit. What the
   named reader then reaches is decided as 「Readers」 says.
@@ -647,18 +647,24 @@ The units a document may be shared with are its owner's company's tree, read fro
   through it stops reading at once; a unit it is not shared with is `not-found`.
 - **A unit share goes with its document,** and with the scope that held it. No event is raised for one.
 
-## As a project's source
+## Linked documents
 
-The service answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
-project links a document. The three reads stand under `/project-source`, each for the account reader the call
-names in `Owner-Key` (「Readers」), over the documents that reader reaches and nothing else; a call naming no
-account, a unit reader among them, is refused 403 `forbidden`. A document's reference is its number as text, and its one kind is `artifact`.
+The service is attached to the account service as bmo-app-sdk's `docs/attach.md`, "What attaches", states:
+as it serves, under its own key and after its relations are declared, it states its attachment, the one kind
+`artifact`, which asks for a tab. Others link a document through the three reads under `/links`, and bmo-project
+through the same three under `/project-source` (bmo-project's `docs/api.md`, 「The source contract」). Each read is
+for the account reader the call names in `Owner-Key` (「Readers」), over the documents that reader reaches and
+nothing else; a call naming no account, a unit reader among them, is refused. A document's reference is its
+number as text.
+
+A unit's key reaches `/links` by `viewer` on `artifact/link-read:root` alone, which `relations.toml` gives
+`service:*`: the key is not asked whether it may act for the reader, and it opens no other route.
 
 | Route | Takes | Answers |
 |---|---|---|
-| `GET /project-source/find` | query `kind?`, `q?`, `limit?` | 200, `items`: the reader's documents saying `q` as `GET /documents` matches it, newest first, each `ref`, `title` and `summary` (its description); at most 50, 20 where no limit is given |
-| `POST /project-source/resolve` | `refs` | 200, `items`: each `ref` with `state` `ok`, `title`, `icon`, `summary`, `changedAt` and `path`, the console path that opens it; or `refused` for a document the reader does not reach, which answers as one that does not stand |
-| `GET /project-source/read` | query `ref` | 200, `text` and `truncated`: the document's title and words as plain text, a page's read out of its HTML, at most 100,000 characters; 404 `not-found` for a document the reader does not reach |
+| `GET /links/find` | query `kind?`, `q?`, `limit?` | 200, `items`: the reader's documents saying `q` as `GET /documents` matches it, newest first, each `ref`, `title` and `summary` (its description); at most 50, 20 where no limit is given |
+| `POST /links/resolve` | `refs` | 200, `items`: each `ref` with `state` `ok`, `title`, `icon`, `summary`, `changedAt` and `path`, the console path that opens it; or `refused` for a document the reader does not reach, which answers as one that does not stand |
+| `GET /links/read` | query `ref` | 200, `text` and `truncated`: the document's title and words as plain text, a page's read out of its HTML, at most 100,000 characters; 404 `not-found` for a document the reader does not reach |
 
 ## Removing an account or a unit
 
@@ -1129,7 +1135,7 @@ flowchart TD
 - **An import** reads the page's markup with `fetch_page` and each of its pictures with `fetch_raster`.
 - **A reference's preview** is `link_preview`, and its picture `fetch_raster`.
 - **The account service is reached at the settings' `accounts.address` with `accounts.token`,** its server's
-  token (bmo-web's `docs/boundary.md`, 「Wire conventions」), through the relation routes and four reads, and nothing
+  token (bmo-web's `docs/boundary.md`, 「Wire conventions」), through the relation routes, its attachment and four reads, and nothing
 else:
   - `POST /relations/checks`, whether a reader holds `editor` and `viewer` on one document, and `admin` on
     `platform:root` for the routes that reach every document (「Readers」);
@@ -1139,6 +1145,7 @@ else:
     as done;
   - `POST /callers/check`, whether the unit a key belongs to holds the relation a call asks (「Callers」);
   - `PUT /relations/designed`, the relations of `relations.toml`, under the service's key;
+  - `PUT /attachments`, the service's attachment, under its key, through `bmo-app-attach` (「Linked documents」);
   - `GET /users/{user}/unit`, the user's unit, its company and the path from the company down to it: the company of
     a member and of a document's owner, for a member or unit share made;
   - `GET /units/{unit}`, a unit with its company, its name, the path from the company down to it and the units

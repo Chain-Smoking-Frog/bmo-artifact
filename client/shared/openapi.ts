@@ -540,6 +540,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/links/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reader's documents saying the words, for a picker of links. */
+        get: operations["findLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/links/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A document's words as plain text, for an agent working from a link. */
+        get: operations["readLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/links/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Each document as the reader may see it, for the items that link it. */
+        post: operations["resolveLinks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/office/editor/{rest}": {
         parameters: {
             query?: never;
@@ -650,7 +701,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The reader's documents saying the words, for a project's picker. */
+        /** The reader's documents saying the words, for a picker of links. */
         get: operations["findProjectSource"];
         put?: never;
         post?: never;
@@ -667,7 +718,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A document's words as plain text, for an agent working from a project. */
+        /** A document's words as plain text, for an agent working from a link. */
         get: operations["readProjectSource"];
         put?: never;
         post?: never;
@@ -686,7 +737,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Each document as the reader may see it, for a project's items. */
+        /** Each document as the reader may see it, for the items that link it. */
         post: operations["resolveProjectSource"];
         delete?: never;
         options?: never;
@@ -2967,6 +3018,83 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    findLinks: {
+        parameters: {
+            query?: {
+                /** @description The kind of thing asked, `artifact`; any other finds nothing. */
+                kind?: string | null;
+                /** @description The most answered, 1 to 50. */
+                limit?: number | null;
+                /** @description The words a document's title, labels or body says. */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reader's documents saying the words, for a picker of links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readLink: {
+        parameters: {
+            query?: {
+                /** @description The document's number, as text. */
+                ref?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A document's words as plain text, for an agent working from a link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    resolveLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceResolving"];
+            };
+        };
+        responses: {
+            /** @description Each document as the reader may see it, for the items that link it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     readOfficeEditor: {
         parameters: {
             query?: never;
@@ -3151,7 +3279,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The reader's documents saying the words, for a project's picker. */
+            /** @description The reader's documents saying the words, for a picker of links. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3175,7 +3303,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A document's words as plain text, for an agent working from a project. */
+            /** @description A document's words as plain text, for an agent working from a link. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3200,7 +3328,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Each document as the reader may see it, for a project's items. */
+            /** @description Each document as the reader may see it, for the items that link it. */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -3,6 +3,7 @@
 //! offered to a harness by its MCP server (`docs/api.md`, `docs/artifact.md`).
 
 pub mod accounts;
+pub mod attach;
 pub mod client;
 pub mod commands;
 pub mod console;

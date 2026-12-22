@@ -1,4 +1,4 @@
-//! The service as a project's source (`docs/api.md`, "As a project's source"): the three reads answer the account
+//! The service as a project's source (`docs/api.md`, "Linked documents"): the three reads answer the account
 //! reader `Owner-Key` names, over the documents that reader reaches, and nothing for a call naming no reader.
 
 use crate::support;

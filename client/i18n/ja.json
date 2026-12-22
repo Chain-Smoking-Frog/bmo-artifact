@@ -2,6 +2,7 @@
   "artifact": {
     "title": {
       "screen": "アーティファクト",
+      "linked": "ドキュメント",
       "instruction": "指示文",
       "references_count": "参照ページ {n}",
       "source": "出典 {mark}",

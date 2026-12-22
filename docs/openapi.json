@@ -4327,6 +4327,157 @@
         "x-console": "screen"
       }
     },
+    "/links/find": {
+      "get": {
+        "operationId": "findLinks",
+        "parameters": [
+          {
+            "description": "The kind of thing asked, `artifact`; any other finds nothing.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "description": "The kind of thing asked, `artifact`; any other finds nothing.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The most answered, 1 to 50.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "description": "The most answered, 1 to 50.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The words a document's title, labels or body says.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "description": "The words a document's title, labels or body says.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": true
+              }
+            },
+            "description": "The reader's documents saying the words, for a picker of links."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The reader's documents saying the words, for a picker of links.",
+        "tags": [
+          "links"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden",
+          "bad-request",
+          "upstream-failed"
+        ],
+        "x-console": "closed"
+      }
+    },
+    "/links/read": {
+      "get": {
+        "operationId": "readLink",
+        "parameters": [
+          {
+            "description": "The document's number, as text.",
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "description": "The document's number, as text.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": true
+              }
+            },
+            "description": "A document's words as plain text, for an agent working from a link."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "A document's words as plain text, for an agent working from a link.",
+        "tags": [
+          "links"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden",
+          "not-found",
+          "upstream-failed"
+        ],
+        "x-console": "closed"
+      }
+    },
+    "/links/resolve": {
+      "post": {
+        "operationId": "resolveLinks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceResolving"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": true
+              }
+            },
+            "description": "Each document as the reader may see it, for the items that link it."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Each document as the reader may see it, for the items that link it.",
+        "tags": [
+          "links"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden",
+          "bad-request",
+          "upstream-failed"
+        ],
+        "x-console": "closed"
+      }
+    },
     "/office/editor/{rest}": {
       "get": {
         "operationId": "readOfficeEditor",
@@ -4681,13 +4832,13 @@
                 "schema": true
               }
             },
-            "description": "The reader's documents saying the words, for a project's picker."
+            "description": "The reader's documents saying the words, for a picker of links."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The reader's documents saying the words, for a project's picker.",
+        "summary": "The reader's documents saying the words, for a picker of links.",
         "tags": [
           "project-source"
         ],
@@ -4722,13 +4873,13 @@
                 "schema": true
               }
             },
-            "description": "A document's words as plain text, for an agent working from a project."
+            "description": "A document's words as plain text, for an agent working from a link."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "A document's words as plain text, for an agent working from a project.",
+        "summary": "A document's words as plain text, for an agent working from a link.",
         "tags": [
           "project-source"
         ],
@@ -4761,13 +4912,13 @@
                 "schema": true
               }
             },
-            "description": "Each document as the reader may see it, for a project's items."
+            "description": "Each document as the reader may see it, for the items that link it."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Each document as the reader may see it, for a project's items.",
+        "summary": "Each document as the reader may see it, for the items that link it.",
         "tags": [
           "project-source"
         ],
@@ -6406,6 +6557,9 @@
     },
     {
       "name": "imports"
+    },
+    {
+      "name": "links"
     },
     {
       "name": "members"
