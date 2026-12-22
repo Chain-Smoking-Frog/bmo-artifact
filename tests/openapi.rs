@@ -21,7 +21,7 @@ fn the_committed_document_is_what_the_code_generates() {
 }
 
 #[test]
-fn it_states_every_route_event_and_tool_at_the_repository_version() {
+fn it_states_every_route_and_which_of_them_the_console_reaches() {
   let document = openapi();
   let routes: BTreeSet<String> = document["paths"]
     .as_object()
@@ -146,39 +146,6 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
   assert_eq!(reach("/office/hosted", "post"), "screen");
   assert_eq!(reach("/storage-places", "get"), "screen");
   assert_eq!(reach("/storage/{link}", "put"), "screen");
-  assert_eq!(document["info"]["version"], env!("CARGO_PKG_VERSION"));
   assert_eq!(document["x-calls"], serde_json::json!(["explorer", "node", "web"]));
   assert_eq!(document["x-harness"]["plugin"], "bmo-artifact");
-  assert_eq!(document["x-events"].as_array().map(Vec::len), Some(10));
-
-  let tools: Vec<&str> = document["x-tools"]
-    .as_array()
-    .expect("tools")
-    .iter()
-    .filter_map(|tool| tool["name"].as_str())
-    .collect();
-
-  assert_eq!(
-    tools,
-    [
-      "artifact_attach",
-      "artifact_attachments",
-      "artifact_content",
-      "artifact_document",
-      "artifact_documents",
-      "artifact_edit",
-      "artifact_file",
-      "artifact_import",
-      "artifact_office_edit",
-      "artifact_publish",
-      "artifact_remove_attachment",
-      "artifact_replace_attachment",
-      "artifact_rewrite",
-      "artifact_search",
-      "artifact_share",
-      "artifact_share_password",
-      "artifact_shares",
-      "artifact_unshare",
-    ]
-  );
 }

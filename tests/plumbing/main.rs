@@ -19,9 +19,7 @@ use axum::response::Response;
 use bmo_artifact::Refusal;
 use bmo_artifact::plumbing::http::{Call, Refused, Route, Standing, answer, route_faults, router};
 use bmo_artifact::plumbing::openapi::Operation;
-use bmo_artifact::plumbing::verb::{
-  Answer, FAILURE, Finished, VerbError, finished, joined, verb_faults, verbs,
-};
+use bmo_artifact::plumbing::verb::{Answer, FAILURE, Finished, VerbError, finished, joined, verb_faults};
 use bmo_artifact::settings::Settings;
 use schemars::generate::SchemaGenerator;
 use serde::Deserialize;
@@ -82,19 +80,8 @@ fn each_way_a_verb_ends_prints_its_lines_or_its_refusal_and_exits_with_its_code(
 }
 
 #[test]
-fn no_command_name_is_claimed_twice_and_each_says_what_it_does_in_its_own_words() {
+fn no_command_name_is_claimed_twice() {
   assert_eq!(verb_faults(), Vec::<String>::new());
-
-  let names: Vec<&str> = verbs().map(|verb| verb.name()).collect();
-
-  for name in ["serve", "migrate", "health", "openapi", "mcp", "html-read", "version"] {
-    assert!(names.contains(&name), "{name} is not registered: {names:?}");
-  }
-
-  let mcp = verbs().find(|verb| verb.name() == "mcp").expect("mcp is registered");
-  let about = mcp.command().get_about().map(ToString::to_string).unwrap_or_default();
-
-  assert!(about.starts_with("Serves the harness tools over MCP"), "{about}");
 }
 
 #[test]

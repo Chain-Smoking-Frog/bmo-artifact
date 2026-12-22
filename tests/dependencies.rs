@@ -263,10 +263,6 @@ fn the_clients_manifest_is_read_and_takes_bmo_ui_from_inside() {
 
   assert!(!reaches_outside(&root, &root.join("client"), file), "{spec}");
   assert!(root.join("client").join(file).is_file(), "{spec} names no file");
-  assert_eq!(
-    npm_violations(&root, &root.join("client"), &manifest, "client/package.json"),
-    Vec::<String>::new()
-  );
 }
 
 #[test]

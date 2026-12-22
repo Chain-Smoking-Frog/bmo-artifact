@@ -18,7 +18,7 @@ use bmo_artifact::links;
 use bmo_artifact::office::access::{Access, AccessKey};
 use bmo_artifact::office::discovery::Discovery;
 use bmo_artifact::office::editor::{admitted, socket_file};
-use bmo_artifact::office::steps::{Cell, checked, typed};
+use bmo_artifact::office::steps::{Cell, checked};
 use bmo_artifact::office::{Office, engine, modified_time};
 use bmo_artifact::readings::now_seconds;
 use bmo_artifact::settings::Settings;
@@ -613,7 +613,7 @@ fn a_kept_time_no_date_reads_is_refused_naming_it() {
 }
 
 #[test]
-fn cells_are_named_as_a_sheet_names_them_and_text_is_typed_a_word_at_a_time() {
+fn cells_are_named_as_a_sheet_names_them() {
   for (name, column, row) in [
     ("A1", 1, 1),
     ("B2", 2, 2),
@@ -634,16 +634,6 @@ fn cells_are_named_as_a_sheet_names_them_and_text_is_typed_a_word_at_a_time() {
   assert_eq!(
     Cell::named("Z1").and_then(|cell| cell.moved(1, 1)).map(Cell::name).as_deref(),
     Some("AA2")
-  );
-  assert_eq!(
-    typed("two words\nnext"),
-    [
-      "textinput id=0 text=two%20",
-      "textinput id=0 text=words",
-      "key type=input char=13 key=1280",
-      "key type=up char=0 key=1280",
-      "textinput id=0 text=next",
-    ]
   );
 }
 

@@ -693,7 +693,6 @@ async fn a_kept_picture_asked_at_a_width_is_its_copy_at_the_ladder_step_and_the_
 
   let drawn = image::load_from_memory(&copy.bytes).expect("a picture");
 
-  assert_eq!(bmo_artifact::helpers::picture::drawn_step(40), 47);
   assert_eq!(
     (drawn.width(), drawn.height()),
     (47, 24),

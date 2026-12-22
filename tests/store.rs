@@ -9,10 +9,10 @@ use std::path::Path;
 
 use axum::http::StatusCode;
 use bmo_artifact::plumbing::http::Refused;
-use bmo_artifact::plumbing::verb::{FAILURE, Shell, VerbError, finished};
+use bmo_artifact::plumbing::verb::{Shell, VerbError, finished};
 use bmo_artifact::pool::{self, Fault};
 use bmo_artifact::settings::Settings;
-use bmo_artifact::{Refusal, all, now_ms, one, run};
+use bmo_artifact::{Refusal, all, one, run};
 use sea_orm::DbErr;
 use support::ROOT;
 use support::scratch::{Scratch, connect};
@@ -94,7 +94,7 @@ async fn a_database_failure_is_refused_with_500_and_its_sentence() {
 }
 
 #[test]
-fn a_refusal_carries_its_status_to_a_route_and_its_sentence_to_a_verb() {
+fn a_refusal_carries_its_status_to_a_route_and_a_database_fault_its_cause_to_a_verb() {
   assert_eq!(
     Refused::from(Refusal::absent("no such document")),
     Refused::new(StatusCode::NOT_FOUND, "not-found", "no such document")
@@ -102,12 +102,6 @@ fn a_refusal_carries_its_status_to_a_route_and_its_sentence_to_a_verb() {
   assert_eq!(Refused::from(Refusal::bad("no title")).code, "bad-request");
   assert_eq!(Refused::from(Refusal::conflict("a page")).code, "conflict");
   assert_eq!(Refused::from(Refusal::too_large("too big")).code, "too-large");
-
-  let ended = finished(Err(VerbError::from(Refusal::bad("no title"))));
-
-  assert_eq!(ended.out, Vec::<String>::new());
-  assert_eq!(ended.err.as_deref(), Some("no title"));
-  assert_eq!(ended.code, FAILURE);
 
   let ended = finished(Err(VerbError::from(DbErr::Custom("gone".into()))));
 

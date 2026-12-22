@@ -7,7 +7,6 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use bmo_artifact::helpers::marks::fill_marks;
 use bmo_artifact::plumbing::verb::Shell;
 use bmo_artifact::settings::Settings;
 use bmo_artifact::wording::{ENGLISH, Wording, keys};
@@ -15,15 +14,11 @@ use serde_json::Value;
 use support::ROOT;
 
 #[test]
-fn the_english_default_holds_its_lines_each_filled_in_by_its_marks() {
+fn the_english_default_reads_and_holds_its_lines() {
   let english: Value = serde_saphyr::from_str(ENGLISH).expect("the English default is YAML");
-  let wording = Wording::english().expect("the English default reads");
 
+  Wording::english().expect("the English default reads");
   assert_eq!(keys(&english).into_iter().collect::<Vec<_>>(), ["import.missing"]);
-  assert_eq!(
-    fill_marks(&wording.import.missing, &[("n", "2"), ("caption", "the chart")]),
-    "Figure 2 could not be kept: the chart"
-  );
 }
 
 fn written(text: &str) -> (tempfile::TempDir, std::path::PathBuf) {

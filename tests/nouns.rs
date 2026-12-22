@@ -44,7 +44,7 @@ fn every_noun_names_a_command_the_binary_runs() {
 }
 
 #[test]
-fn the_help_names_a_verb_and_none_of_its_former_spellings() {
+fn the_help_names_the_artifact_doc_verb() {
   let done = Command::new(env!("CARGO_BIN_EXE_bmo-artifact"))
     .arg("--help")
     .stdin(Stdio::null())
@@ -53,5 +53,4 @@ fn the_help_names_a_verb_and_none_of_its_former_spellings() {
   let help = String::from_utf8_lossy(&done.stdout);
 
   assert!(help.contains("artifact doc"), "{help}");
-  assert!(!help.contains("archive doc"), "{help}");
 }

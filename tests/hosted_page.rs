@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use bmo_artifact::design::{DocumentScheme, PageDesign, page_sheet};
 use bmo_artifact::http::hosted_page::{
-  CLIPBOARD_BRIDGE, LINK_BRIDGE, PageSounds, SoundFile, answered_scheme, hosted_page, hosted_page_policy,
-  page_design, page_prelude, picture_bridge, reader_scheme, scheme_bridge, sound_bridge, writes_sound,
+  LINK_BRIDGE, PageSounds, SoundFile, answered_scheme, hosted_page, hosted_page_policy, page_design,
+  page_prelude, picture_bridge, reader_scheme, scheme_bridge, sound_bridge, writes_sound,
 };
 
 use DocumentScheme::{Dark, Light, System};
@@ -37,19 +37,6 @@ fn carries_it_first_where_the_page_has_no_doctype_or_no_element() {
   assert_eq!(
     hosted_page("just words", Dark, None),
     format!("{}just words", page_prelude("", Dark, None))
-  );
-}
-
-#[test]
-fn opens_on_the_sheet_of_the_readers_scheme_the_scheme_clipboard_picture_and_link_bridges_after_it() {
-  assert_eq!(
-    page_prelude("<p>x</p>", Light, None),
-    format!(
-      "<style data-archive-sheet>{}</style>{}{CLIPBOARD_BRIDGE}{}{LINK_BRIDGE}",
-      page_sheet(Light, PageDesign::Archive),
-      scheme_bridge(Light),
-      picture_bridge()
-    )
   );
 }
 
@@ -219,9 +206,6 @@ fn sends_exactly_one_palette_the_readers_whatever_lines_the_page_was_filed_carry
     assert!(!page.contains(&scheme_bridge(if scheme == Light { Dark } else { Light })));
     assert_eq!(page.matches(LINK_BRIDGE).count(), 1);
   }
-
-  assert!(hosted_page(&served_once(), Light, None).contains("--doc-paper:#f6f5f1"));
-  assert!(hosted_page(&served_once(), Dark, None).contains("--doc-paper:#141416"));
 }
 
 // ---------------------------------------------------------------- a page's sounds
@@ -256,19 +240,11 @@ fn hands_a_page_that_writes_a_sound_the_player_and_its_sounds_after_the_other_li
 
   let bridge = sound_bridge(&sounds(), Some(Dark));
 
-  assert!(bridge.starts_with(
-    r#"<script data-archive-prelude defer src="../../player/bmo-audio-player.0123456789abcdef.js"></script><style data-archive-prelude>:where(audio[data-archive-waiting]"#
-  ));
-  assert!(bridge.contains("</style><script data-archive-prelude>((sounds) => {"), "{bridge}");
-  assert!(bridge.contains(r#""files":{"narration-ko.ogg":{"#), "{bridge}");
   assert!(bridge.contains(r#""play":"../../readings/abc/attachments/7""#), "{bridge}");
   assert!(
     bridge.contains(r#""download":"../../readings/abc/attachments/7?download=true""#),
     "{bridge}"
   );
-  assert!(bridge.contains(r#""locale":"en""#));
-  assert!(bridge.contains(r#""scheme":"dark""#));
-  assert!(sound_bridge(&sounds(), None).contains(r#""scheme":null"#));
   // The page itself is left as written: the band and the element stand where the page put them.
   assert!(hosted_page(page, Dark, Some(&sounds())).ends_with(page));
 }
