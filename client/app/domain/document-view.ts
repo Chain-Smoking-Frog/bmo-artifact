@@ -277,7 +277,3 @@ export function textPreview(bytes: Uint8Array, contentRange: string | null): str
   return total > bytes.byteLength || lines.length > PREVIEW_LINES ? `${shown}\n…` : shown;
 }
 
-/** A page's address naming the scheme the console stands in, so it is drawn in it from its first frame. */
-export function schemeOf(mode: string): string {
-  return mode === "light" ? "light" : "dark";
-}

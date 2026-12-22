@@ -25,7 +25,7 @@ const images = (href: string): string | null => pictures.get(href) ?? null;
 
 describe("a finding, as the read API answers it", () => {
   test("shows the HTML typed into it as the characters it was typed as", () => {
-    const html = findingHtml(t, '<script>alert(1)</script>\n<img src=x onerror="alert(1)"> Array<string>', { images });
+    const html = findingHtml(t, '<script>alert(1)</script>\n<img src=x onerror="alert(1)"> Array<string>', { files: images });
 
     expect(html).not.toContain("<script");
     expect(html).not.toContain("<img src=x");
@@ -75,10 +75,10 @@ describe("a finding, as the read API answers it", () => {
   });
 
   test("stands a picture as the console's copy of it, with its caption", () => {
-    const html = findingHtml(t, "before\n\n![the unit \\[front\\] photo](<https://cdn.example.com/p.jpg>)\n\nafter", { images });
+    const html = findingHtml(t, "before\n\n![the unit \\[front\\] photo](<https://cdn.example.com/p.jpg>)\n\nafter", { files: images });
 
     expect(html).toContain(
-      '<span class="markdown-figure"><img src="/base/api/archive/4/refs/i1.1/image" alt="the unit [front] photo" loading="lazy" data-picture-address="https://cdn.example.com/p.jpg">' +
+      '<span class="markdown-figure"><img src="/base/api/archive/4/refs/i1.1/image" alt="the unit [front] photo" loading="lazy" data-picture-address="https://cdn.example.com/p.jpg" data-drawn-copies>' +
         '<span class="markdown-caption">the unit [front] photo</span></span>'
     );
     // The address it was found at is named for the picture viewer, and nothing fetches it.
@@ -89,7 +89,7 @@ describe("a finding, as the read API answers it", () => {
     const html = findingHtml(
       t,
       "\n### The shop\n\n\n::: gallery\n![soup 9,000](<https://cdn.example.com/p.jpg>)\n![the front](<https://cdn.example.com/gone.jpg>)\n:::\n\n\n> **4** tasty [review](<https://example.com/r>)\n",
-      { images }
+      { files: images }
     );
     const slides = /data-slides="([^"]*)"/.exec(html)?.[1] ?? "";
 
@@ -102,7 +102,7 @@ describe("a finding, as the read API answers it", () => {
   });
 
   test("stands a picture alone as a picture, not a gallery", () => {
-    expect(findingHtml(t, "\n![one](<https://cdn.example.com/p.jpg>)\n\nbody", { images })).not.toContain("finding-gallery");
+    expect(findingHtml(t, "\n![one](<https://cdn.example.com/p.jpg>)\n\nbody", { files: images })).not.toContain("finding-gallery");
   });
 
   test("folds a fold's body under its label", () => {
@@ -137,9 +137,9 @@ describe("a finding, as the read API answers it", () => {
   });
 
   test("shows a markdown image the record holds, and links one it does not", () => {
-    const html = findingHtml(t, "![rear](https://cdn.example.com/back.png) ![outside](https://tracker.example.net/pixel.gif)", { images });
+    const html = findingHtml(t, "![rear](https://cdn.example.com/back.png) ![outside](https://tracker.example.net/pixel.gif)", { files: images });
 
-    expect(html).toContain('<img src="/base/api/archive/4/refs/i1.2/image" alt="rear" loading="lazy" data-picture-address="https://cdn.example.com/back.png">');
+    expect(html).toContain('<img src="/base/api/archive/4/refs/i1.2/image" alt="rear" loading="lazy" data-picture-address="https://cdn.example.com/back.png" data-drawn-copies>');
     expect(html).toContain('<a href="https://tracker.example.net/pixel.gif">outside</a>');
     expect(html).not.toContain('src="https://tracker');
   });
@@ -148,7 +148,7 @@ describe("a finding, as the read API answers it", () => {
   // goes to, where that file is served, and a name the document does not keep stays as written.
   test("draws a picture and links a page the document keeps by the name it is kept under", () => {
     const files = (href: string): string | null => ({ "palette-01.webp": "/base/api/archive/4/attachments/8", "gallery.html": "/base/api/archive/4/attachments/7" })[href] ?? null;
-    const html = findingHtml(t, "![Pearl](palette-01.webp)\n\n[**the page** opens](gallery.html) [the other file](other.html)", { images, files });
+    const html = findingHtml(t, "![Pearl](palette-01.webp)\n\n[**the page** opens](gallery.html) [the other file](other.html)", { files: (href) => images(href) ?? files(href) });
 
     expect(html).toContain('<img src="/base/api/archive/4/attachments/8" alt="Pearl" loading="lazy" data-drawn-copies>');
     expect(html).toContain('<a href="/base/api/archive/4/attachments/7"><strong>the page</strong> opens</a>');
@@ -391,7 +391,7 @@ describe("a chart block", () => {
 });
 
 describe("a figure block", () => {
-  const files = (href: string): string | null => (href === "tank.png" ? "/base/api/archive/4/attachments/9" : null);
+  const files = (href: string): string | null => (href === "tank.png" ? "/base/api/archive/4/attachments/9" : images(href));
   const fenced = (source: string): string => ["```figure", source, "```"].join("\n");
   const figure = (written: object): string => fenced(JSON.stringify(written));
 
@@ -400,7 +400,7 @@ describe("a figure block", () => {
       { x: 0.2, y: 0.5, label: "Front 120 mm" },
       { x: 0.8, y: 0.317, label: "<rear>" }
     ];
-    const html = findingHtml(t, figure({ image: "tank.png", caption: "Armour <by part>", marks }), { images, files });
+    const html = findingHtml(t, figure({ image: "tank.png", caption: "Armour <by part>", marks }), { files });
 
     expect(html).toBe(
       '<div class="markdown-figure"><span class="markdown-figure-stage">' +
@@ -412,9 +412,9 @@ describe("a figure block", () => {
   });
 
   test("draws a picture the record holds from the console's copy, naming where it was found", () => {
-    const html = findingHtml(t, figure({ image: "https://cdn.example.com/p.jpg", marks: [{ x: 0, y: 1, label: "corner" }] }), { images, files });
+    const html = findingHtml(t, figure({ image: "https://cdn.example.com/p.jpg", marks: [{ x: 0, y: 1, label: "corner" }] }), { files });
 
-    expect(html).toContain('<img src="/base/api/archive/4/refs/i1.1/image" alt="" loading="lazy" data-picture-address="https://cdn.example.com/p.jpg">');
+    expect(html).toContain('<img src="/base/api/archive/4/refs/i1.1/image" alt="" loading="lazy" data-picture-address="https://cdn.example.com/p.jpg" data-drawn-copies>');
     expect(html).not.toContain("markdown-caption");
   });
 
@@ -430,7 +430,7 @@ describe("a figure block", () => {
     ];
 
     for (const source of sources) {
-      const html = findingHtml(t, fenced(source), { images, files });
+      const html = findingHtml(t, fenced(source), { files });
 
       expect(html).toContain('data-language="figure"');
       expect(html).not.toContain("<img");

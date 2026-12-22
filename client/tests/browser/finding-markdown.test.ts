@@ -52,7 +52,7 @@ describe.skipIf(!ready)("what a finding lets reach the page", () => {
     await page.setContent("<div id=out></div>");
     await page.addScriptTag({
       type: "module",
-      content: `${script}\nwindow.draw = (text, slugs) => renderFinding((key) => key, text, { images: (href) => "/copy?of=" + encodeURIComponent(href), slugs });`
+      content: `${script}\nwindow.draw = (text, slugs) => renderFinding((key) => key, text, { files: (href) => (href.startsWith("https://cdn.example.com/") ? "/copy?of=" + encodeURIComponent(href) : null), slugs });`
     });
     await page.waitForFunction(() => "draw" in window);
   }, 60_000);

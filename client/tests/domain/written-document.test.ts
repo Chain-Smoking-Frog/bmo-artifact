@@ -32,7 +32,6 @@ function readingOf(written: string | null, state: ReadingState = "none"): Docume
 
   return {
     written: computed(() => written),
-    reader: "ko",
     tab,
     title: computed(() => ""),
     markdown: computed(() => ""),

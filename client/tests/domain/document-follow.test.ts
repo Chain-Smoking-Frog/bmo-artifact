@@ -89,8 +89,8 @@ afterEach(() => {
 
 describe("a document followed", () => {
   test("hands on each change the stream tells of", () => {
-    const told: string[] = [];
-    const following = followDocument(eventsAddress(42), { changed: (change) => told.push(change.kind), reread: async () => true }, handClock());
+    let told = 0;
+    const following = followDocument(eventsAddress(42), { changed: () => (told += 1), reread: async () => true }, handClock());
     const [source] = StandIn.made;
 
     expect(source!.url).toBe("/relay/artifact/documents/42/events");
@@ -99,7 +99,7 @@ describe("a document followed", () => {
     source!.dispatchEvent(new MessageEvent("document.changed", { data: "{}" }));
     source!.dispatchEvent(new MessageEvent("attachment.created", { data: "{}" }));
 
-    expect(told).toEqual(["document.changed", "attachment.created"]);
+    expect(told).toBe(2);
     following.stop();
   });
 

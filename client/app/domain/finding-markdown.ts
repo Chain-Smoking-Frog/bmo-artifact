@@ -22,9 +22,8 @@ import type { RendererThis, Token, TokenizerAndRendererExtension, Tokens } from 
 // as the characters it was typed as, and a tilde is a range and never a strike. A heading takes the
 // mark the contents beside the text steer by, a footnote mark is a raised number linking to its
 // source entry and the entry's mark a link back to it (`docs/artifact.md`, "How a document is drawn"),
-// and a picture is a picture only where the caller hands an address for it — the console's
-// own copy of a picture the record holds, or a file the document keeps by its name; anything it does
-// not answer for stands as a link, so a line of somebody else's text never makes the reader's
+// and a picture is a picture only where the caller hands an address for it, as for a file the
+// document keeps by its name; anything it does not answer for stands as a link, so a line of somebody else's text never makes the reader's
 // browser call a server of its choosing. A paragraph or a list item linking a kept file is followed by
 // that file's place, where the screen draws the file's card (`docs/artifact.md`, "A file in the body").
 //
@@ -36,7 +35,6 @@ import type { RendererThis, Token, TokenizerAndRendererExtension, Tokens } from 
 export type ImageSource = (href: string) => string | null;
 
 export interface FindingSources {
-  images?: ImageSource;
   // Where a file the finding's document keeps is served, for a picture or a link that names one of
   // them by its name rather than by an address.
   files?: ImageSource;
@@ -46,7 +44,7 @@ export interface FindingSources {
 }
 
 // One slide of a gallery as the screen builds it: where its picture is shown from, null where the
-// finding's record holds no copy of it, the address the search named and its caption.
+// caller hands no address for it, the address the search named and its caption.
 export interface GallerySlide {
   src: string | null;
   href: string;
@@ -268,7 +266,6 @@ const bareMarks: TokenizerAndRendererExtension = {
 
 // The picture sources of the finding being read, and the marks its headings take. Reading is
 // synchronous, so the one being read is the one set here for the length of that call.
-let findingImages: ImageSource = () => null;
 let findingFiles: ImageSource = () => null;
 let findingSlugs: readonly string[] = [];
 let slugsTaken = 0;
@@ -363,7 +360,7 @@ function comparableAddress(href: string): string {
 }
 
 function pictureSource(href: string): string | null {
-  return findingImages(comparableAddress(href)) ?? findingFiles(href);
+  return findingFiles(href);
 }
 
 // The pictures inside a block, in the order they stand.
@@ -371,15 +368,13 @@ function blockPictures(tokens: readonly Token[]): Tokens.Image[] {
   return tokens.flatMap((token) => (token.type === "image" ? [token as Tokens.Image] : "tokens" in token && Array.isArray(token.tokens) ? blockPictures(token.tokens) : []));
 }
 
-// The element of a picture drawn from `source`, which the text names by the address `href` and the words `words`.
+// The element of a picture drawn from `source`, which the text names by the address `href` and the words `words`,
+// and drawn from the kept file's copies once it has loaded.
 function pictureElement(href: string, source: string, words: string): string {
   // Where the picture was found, which the picture viewer names in place of the console's copy.
   const found = isWebAddress(href) ? comparableAddress(href) : null;
   const address = found === null ? "" : ` data-picture-address="${escapeHtml(found)}"`;
-  // A picture drawn from one of the document's kept files is drawn from its copies once it has loaded.
-  const kept = findingImages(comparableAddress(href)) === null ? ` ${DRAWN_COPIES}` : "";
-
-  return `<img src="${escapeHtml(source)}" alt="${escapeHtml(words)}" loading="lazy"${address}${kept}>`;
+  return `<img src="${escapeHtml(source)}" alt="${escapeHtml(words)}" loading="lazy"${address} ${DRAWN_COPIES}>`;
 }
 
 function captionLine(words: string): string {
@@ -535,7 +530,6 @@ export function findingHtml(t: Translate, markdown: string, sources: FindingSour
   const before = speak;
 
   speak = t;
-  findingImages = sources.images ?? (() => null);
   findingFiles = sources.files ?? (() => null);
   findingSlugs = sources.slugs ?? [];
   slugsTaken = 0;
@@ -552,7 +546,6 @@ export function findingHtml(t: Translate, markdown: string, sources: FindingSour
     return findings.parser(tokens);
   } finally {
     speak = before;
-    findingImages = () => null;
     findingFiles = () => null;
     findingSlugs = [];
     findingEntries = new Set();

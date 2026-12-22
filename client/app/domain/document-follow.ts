@@ -4,9 +4,6 @@
 // resume, the screen reads the document afresh and follows it again, and gives up once the document can no longer
 // be read.
 
-/** One change the stream tells of, by its kind: `document.changed`, `document.deleted`, `attachment.created`, … */
-export type FollowedChange = { kind: string };
-
 /** The kinds a document's stream tells of. */
 export const FOLLOWED_KINDS = [
   "document.created",
@@ -41,7 +38,7 @@ const TIMERS: Clock = {
 /** What the screen hands its follower: what to do on a change, and how to read the document afresh. */
 export interface Follower {
   /** A change was told of. */
-  changed: (change: FollowedChange) => void;
+  changed: () => void;
   /** The stream is opened afresh after it ended: read the document again; false where it can no longer be read. */
   reread: () => Promise<boolean>;
 }
@@ -54,8 +51,8 @@ export function followDocument(address: string, follower: Follower, clock: Clock
   // The tries in a row whose stream never opened, which stretch the wait before the next.
   let failures = 0;
 
-  function read(message: MessageEvent<string>): void {
-    follower.changed({ kind: message.type });
+  function read(): void {
+    follower.changed();
   }
 
   function open(): void {

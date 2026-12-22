@@ -27,11 +27,6 @@ export function coverWidth(box: CoverBox, density: number, shape: number | null)
   return coverStep(Math.ceil(across * density));
 }
 
-/** A cover's address asked at the width that fills `box`. */
-export function coverAddress(address: string, box: CoverBox, density: number, shape: number | null): string {
-  return drawnAddress(address, coverWidth(box, density, shape));
-}
-
 /**
  * The address a cover `<img>` loads, kept to the box it fills: none until the box is measured, so no whole
  * card is fetched first, then the copy filling it, asked again whenever the box grows or the picture's shape shows it needs a wider one.

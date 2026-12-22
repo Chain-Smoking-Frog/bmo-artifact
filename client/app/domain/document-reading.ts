@@ -138,8 +138,6 @@ type Asked = { kind: "asking" } | { kind: "read"; reading: Reading } | { kind: "
 export interface DocumentReading {
   // The language the document is written in where it offers the reader's tab, none where it offers none.
   written: ComputedRef<string | null>;
-  // The reader's language.
-  reader: string;
   tab: Ref<ReadingTab>;
   // The title and the body as the tab open shows them.
   title: ComputedRef<string>;
@@ -278,5 +276,5 @@ export function documentReading(read: () => ReadingSource | null, options: Readi
     );
   }
 
-  return { written, reader, tab, title, markdown, state, again };
+  return { written, tab, title, markdown, state, again };
 }

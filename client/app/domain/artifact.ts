@@ -206,11 +206,6 @@ export async function readLiveShares(): Promise<Map<number, ArtifactShare>> {
   }
 }
 
-/** One link and the document it opens, read by its token. */
-export function readShare(token: string): Promise<ArtifactShare> {
-  return $fetch<ArtifactShare>(artifactAddress(`/shares/${encodeURIComponent(token)}`));
-}
-
 // A link as the share dialog reads it: its end in seconds rather than milliseconds.
 function dialogLink(share: ArtifactShare): ShareLink {
   return { token: share.token, expiresAt: share.expiresAt === null ? null : Math.floor(share.expiresAt / 1000) };

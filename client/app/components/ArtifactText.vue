@@ -88,8 +88,6 @@ import type { ArtifactAttachment } from "../../shared/types";
 
 interface Props {
   markdown: string;
-  // Where the finding's pictures are shown from.
-  images?: ImageSource;
   // Where the files of the document the finding belongs to are served, for a picture or a link that
   // names one by its name.
   files?: ImageSource;
@@ -110,8 +108,8 @@ defineOptions({ inheritAttrs: false });
 
 const props = defineProps<Props>();
 
-// The formatted text has been put on the page, with the element that holds it; a picture was pressed on a file's card.
-const emit = defineEmits<{ rendered: [element: HTMLElement]; pictures: [run: PictureRun] }>();
+// A picture was pressed on a file's card.
+const emit = defineEmits<{ pictures: [run: PictureRun] }>();
 const shown = useTemplateRef<HTMLElement>("shown");
 
 // A diagram or a chart in the text is drawn, and a code block coloured, in the theme the text stands in.
@@ -123,7 +121,7 @@ const { t } = useI18n();
 const reading = shallowRef(useNuxtApp().isHydrating ? null : findingReading());
 
 const html = computed<string | null>(() =>
-  reading.value === null ? null : reading.value.renderFinding(t, props.markdown, { images: props.images, files: props.files, slugs: props.slugs })
+  reading.value === null ? null : reading.value.renderFinding(t, props.markdown, { files: props.files, slugs: props.slugs })
 );
 
 // The HTML on the page. A text already on the page that changes is changed in place, block by block, so what did
@@ -134,7 +132,6 @@ const drawn = shallowRef<string | null>(null);
 // What is drawn into the text once it stands on the page: its blocks, its diagrams and charts, its code's colours
 // and its pictures' copies. Each of these passes over what it has already drawn.
 function drawInto(root: HTMLElement): void {
-  emit("rendered", root);
   void drawDiagrams(root, dark.value);
   void drawCharts(root, dark.value);
   colourCode(root, dark.value);

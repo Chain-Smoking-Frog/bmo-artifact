@@ -2,7 +2,6 @@ import { useDarkScheme } from "bmo-ui/app/domain/scheme";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { schemeOf } from "./document-view";
 import { saveFile } from "./save-file";
 
 import type { BarAction } from "bmo-ui/app/domain/tabs";
@@ -20,7 +19,7 @@ export function useFramedPage(page: () => PageServed): ComputedRef<string> {
   const { locale } = useI18n();
   const dark = useDarkScheme();
 
-  return computed(() => page()({ scheme: schemeOf(dark.value ? "dark" : "light"), language: locale.value }));
+  return computed(() => page()({ scheme: dark.value ? "dark" : "light", language: locale.value }));
 }
 
 /** The actions a page offers of its own: opening it in a tab of its own, and saving it as the file it was kept as. */
