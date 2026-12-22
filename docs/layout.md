@@ -64,7 +64,7 @@ src/
     office.rs              the office formats and session, the engine's relayed pages, the live edit route and the WOPI routes it calls back
     hosted_page.rs         the sandboxed HTML page, its prelude and its bridges
   mcp/                     the MCP server and its tools, each registered beside its call, and the call a tool host hands the placed tool
-  helpers/                 the answer ceiling, a line's marks filled in, and a picture read and kept as AVIF
+  helpers/                 the answer ceiling, a line's marks filled in, hex and address segments, and a picture read and kept as AVIF
 tools/
   artifact/                the tool a tool host places (docs/api.md, "The tool a tool host places")
     tool.toml              its manifest: one entry for each harness tool

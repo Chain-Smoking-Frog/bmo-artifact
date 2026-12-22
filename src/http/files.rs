@@ -7,7 +7,6 @@ use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use headers::{ETag, Header, HeaderMapExt, IfNoneMatch, IfRange};
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use sha2::{Digest, Sha256};
 
 use super::drawn_copies;
@@ -15,6 +14,7 @@ use super::hosted_page::{
   KEPT_FILE_POLICY, PageSounds, SoundFile, hosted_page, hosted_page_policy, reader_scheme, writes_sound,
 };
 use crate::Refusal;
+use crate::helpers::encoding::{hex, segment};
 use crate::helpers::picture;
 use crate::links;
 use crate::places::{self, Located};
@@ -32,7 +32,6 @@ pub const REVALIDATED: &str = "private, no-cache";
 pub const NO_STORE: &str = "no-store";
 
 // What a file's name is written with in a download's header: every byte but the unreserved ones encoded.
-const NAME: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
 
 /// A kept file as it goes out: where it is kept, its type and the name it is saved under.
 #[derive(Clone, Debug)]
@@ -71,7 +70,7 @@ pub async fn kept_file(
     headers,
     header::CONTENT_DISPOSITION,
     &if keep {
-      format!("attachment; filename*=UTF-8''{}", utf8_percent_encode(&file.name, NAME))
+      format!("attachment; filename*=UTF-8''{}", segment(&file.name))
     } else {
       "inline".to_owned()
     },
@@ -296,8 +295,7 @@ fn decoded<Kind: Header>(value: Option<&str>) -> Option<Kind> {
 /// is drawn small at.
 pub fn file_tag(written: &places::Kept, at: &Located, drawn: Option<u32>) -> ETag {
   let seen = format!("{}|{}|{}|{drawn:?}", written.version, written.bytes, at.path());
-  let digest: String =
-    Sha256::digest(seen.as_bytes())[..12].iter().map(|byte| format!("{byte:02x}")).collect();
+  let digest = hex(&Sha256::digest(seen.as_bytes())[..12]);
 
   format!("\"{digest}\"").parse().expect("a quoted run of hex digits is a tag")
 }

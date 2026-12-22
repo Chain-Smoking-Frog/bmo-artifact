@@ -22,6 +22,7 @@ use std::path::{Component, Path, PathBuf};
 use serde_json::Value;
 
 use crate::client::{ActingFor, ArtifactClient, sent_under};
+use crate::helpers::encoding::segment;
 use crate::settings::Settings;
 
 /// The job runner's marker: a run carrying it is the deployment's own hand and keeps the machine whole.
@@ -362,7 +363,7 @@ pub fn folders(answer: &Value) -> Vec<PathBuf> {
 /// deployment's own hand where none is.
 async fn acting_account(boundary: &Boundary, supervisor: Option<&str>) -> Result<Value, String> {
   let asked = match supervisor {
-    Some(name) => format!("{}/acting-account?supervisor={}", boundary.address, url_escape(name)),
+    Some(name) => format!("{}/acting-account?supervisor={}", boundary.address, segment(name)),
     None => format!("{}/acting-account", boundary.address),
   };
   let client = bmo_app_transport::client(&boundary.address)
@@ -456,20 +457,6 @@ fn env_file(path: &Path) -> BTreeMap<String, String> {
     .map(|(key, value)| (key.trim().to_owned(), value.trim_end_matches('\r').to_owned()))
     .filter(|(key, _)| !key.is_empty())
     .collect()
-}
-
-/// The supervisor's name as one segment of a query's value.
-fn url_escape(name: &str) -> String {
-  let mut out = String::with_capacity(name.len());
-
-  for byte in name.bytes() {
-    match byte {
-      b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(byte as char),
-      other => out.push_str(&format!("%{other:02X}")),
-    }
-  }
-
-  out
 }
 
 /// The refusal of a call whose ground cannot be read, with the reason.

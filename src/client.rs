@@ -5,13 +5,13 @@
 use std::path::Path;
 
 use bmo_console_face::OWNER_KEY_HEADER;
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use reqwest::header::HeaderValue;
 use reqwest::{Method, RequestBuilder, Response, header};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::ground::{Boundary, Turn};
+use crate::helpers::encoding::segment;
 use crate::settings::Settings;
 use crate::wire::{
   Attachment, AttachmentInput, AttachmentPage, AttachmentReplacement, ContentQuery, Document,
@@ -22,13 +22,6 @@ use crate::wire::{
 
 /// The agency's key under the data root.
 const AGENCY_KEY_FILE: &str = "env/identity/agency.token";
-
-// Everything but the unreserved characters is written percent-encoded in a path segment.
-const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
-
-fn segment(value: &str) -> String {
-  utf8_percent_encode(value, SEGMENT).to_string()
-}
 
 /// `request` sent, and once more under `old` in place of its bearer where it is refused 401 or 403; the second
 /// answer stands.

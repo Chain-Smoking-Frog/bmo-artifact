@@ -6,6 +6,7 @@
 use bmo_web_client::Relation;
 use sha2::{Digest, Sha256};
 
+use crate::helpers::encoding::hex;
 use crate::plumbing::http::{Refused, Standing};
 use crate::relations::{self, object};
 use crate::store::shares;
@@ -17,7 +18,7 @@ const AT_ONCE: usize = 200;
 pub fn subject(token: &str) -> String {
   let digest = Sha256::digest(token.as_bytes());
 
-  format!("link:{}", digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>())
+  format!("link:{}", hex(&digest))
 }
 
 /// A token's link written, as `relation` on `document`, ending at `until` in epoch seconds. Nothing is written where

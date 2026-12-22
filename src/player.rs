@@ -7,6 +7,8 @@ use std::path::Path;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use crate::helpers::encoding::hex;
+
 // The files the build writes into the player folder.
 const SCRIPT_FILE: &str = "bmo-audio-player.js";
 const WORDS_FILE: &str = "words.json";
@@ -36,7 +38,7 @@ impl Player {
   /// What the folder holds.
   pub fn read(folder: &Path) -> Self {
     let script = std::fs::read(folder.join(SCRIPT_FILE)).ok().map(|bytes| {
-      let digest: String = Sha256::digest(&bytes).iter().map(|byte| format!("{byte:02x}")).collect();
+      let digest = hex(&Sha256::digest(&bytes));
       let (stem, extension) = SCRIPT_FILE.split_once('.').unwrap_or((SCRIPT_FILE, ""));
 
       PlayerScript {

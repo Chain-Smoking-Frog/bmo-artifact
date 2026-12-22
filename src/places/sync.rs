@@ -19,6 +19,7 @@ use sha2::{Digest as _, Sha256};
 use super::{Grounds, Kept, Pending, Place, PlaceKind, Reading, field, range_of, text, unknown_field};
 use crate::Refusal;
 use crate::accounts::Accounts;
+use crate::helpers::encoding::hex;
 use crate::wire::{StorageField, StorageFieldShape};
 
 /// The synced place's name, which its paths begin with.
@@ -233,7 +234,7 @@ impl Synced {
 
 // The hex of the file's digest, as the hub's transfer checks it.
 fn digest(bytes: &[u8]) -> String {
-  Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
+  hex(&Sha256::digest(bytes))
 }
 
 fn missed(why: CallError) -> Refusal {

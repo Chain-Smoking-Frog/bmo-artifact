@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::Refusal;
+use crate::helpers::encoding::hex;
 use crate::helpers::picture;
 use crate::places::{Located, Places, local};
 use crate::store::attachments::{self, NewAttachment, Replacement};
@@ -246,11 +247,7 @@ async fn write(
     }
     _ => sniffed,
   };
-  let digest: String = Sha256::digest(name.as_bytes())
-    .iter()
-    .map(|byte| format!("{byte:02x}"))
-    .collect::<String>()[..12]
-    .to_owned();
+  let digest = hex(&Sha256::digest(name.as_bytes())[..6]);
   let at = |name: String| Located {
     place: std::sync::Arc::clone(&folder.place),
     at: format!("{}/attachments/{name}", folder.at),

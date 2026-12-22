@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 
+use crate::helpers::encoding::hex;
 use crate::helpers::picture::raster_type;
 use crate::now_ms;
 use crate::reader::{PageReader, Picture, Preview};
@@ -183,7 +184,7 @@ impl PreviewCache {
 }
 
 fn key_of(url: &str) -> String {
-  Sha256::digest(url.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect()
+  hex(&Sha256::digest(url.as_bytes()))
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
