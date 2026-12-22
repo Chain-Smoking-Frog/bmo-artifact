@@ -2,7 +2,8 @@ import { inject } from "vue";
 
 import { failureText } from "bmo-ui/app/domain/errors";
 
-import { artifactAddress } from "./artifact";
+import { artifactAddress, everyPage } from "./artifact";
+import { refusalCode } from "./shared-document";
 
 import type { Translate } from "bmo-ui/shared/wording";
 import type { ShareMember, ShareMemberRoad, SharePermission, SharePerson } from "bmo-ui/app/domain/share-members";
@@ -45,21 +46,9 @@ export function memberRoad(documentId: number, people: PeopleDirectory): ShareMe
     permissions: ["read"],
     search: (words) => people.search(words),
     read: async () => {
-      const members: ShareMember[] = [];
-      let after: number | undefined;
+      const members = await everyPage<ArtifactMemberSharePage["items"][number]>(`/documents/${documentId}/members`);
 
-      for (;;) {
-        const page = await $fetch<ArtifactMemberSharePage>(memberAddress(documentId), { query: { after, limit: 200 } });
-        const read = await Promise.all(
-          page.items.map(async (member) => ({ person: await personOf(people, member.user), permission: member.permission }))
-        );
-
-        members.push(...read);
-
-        if (!page.more || page.items.length === 0) return members;
-
-        after = page.items[page.items.length - 1]!.id;
-      }
+      return Promise.all(members.map(async (member): Promise<ShareMember> => ({ person: await personOf(people, member.user), permission: member.permission })));
     },
     share: async (users: string[], permission: SharePermission) => {
       await $fetch(memberAddress(documentId), { method: "POST", body: { users, permission } });
@@ -80,5 +69,5 @@ const READ_ONLY = "read-only";
  * reader's own words, and any other failure as bmo-ui reads it. */
 export function shareFailure(t: Translate): (error: unknown, fallback: string) => string {
   return (error, fallback) =>
-    (error as { data?: { code?: unknown } } | null)?.data?.code === READ_ONLY ? t("artifact.error.member_read_only") : failureText(error, fallback);
+    refusalCode(error) === READ_ONLY ? t("artifact.error.member_read_only") : failureText(error, fallback);
 }

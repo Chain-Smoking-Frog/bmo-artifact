@@ -25,25 +25,7 @@
         name="password"
         :error="refusal === '' ? false : refusal"
       >
-        <UInput
-          v-model="draft.password"
-          :type="shown ? 'text' : 'password'"
-          autocomplete="new-password"
-          :maxlength="128"
-          class="w-full"
-          :ui="{ trailing: 'pe-1' }"
-          data-link-password-field
-        >
-          <template #trailing>
-            <IconButton
-              :label="shown ? $t('artifact.action.hide_password') : $t('artifact.action.show_password')"
-              :icon="shown ? 'i-material-symbols-visibility-off-outline' : 'i-material-symbols-visibility-outline'"
-              size="sm"
-              :aria-pressed="shown"
-              @click="shown = !shown"
-            />
-          </template>
-        </UInput>
+        <ArtifactPasswordField v-model="draft.password" autocomplete="new-password" data-link-password-field />
       </UFormField>
     </UForm>
 
@@ -70,7 +52,7 @@ import { failureText } from "bmo-ui/app/domain/errors";
 import { useI18n } from "vue-i18n";
 
 import { setSharePassword, shareOf } from "../domain/artifact";
-import { linkEnded } from "../domain/shared-document";
+import { linkEnded, refusalCode } from "../domain/shared-document";
 
 import type { ArtifactShare } from "../../shared/types";
 
@@ -94,7 +76,6 @@ const MAX = 128;
 const link = ref<ArtifactShare | null>(null);
 const loading = ref(false);
 const draft = reactive({ guarded: false, password: "" });
-const shown = ref(false);
 const saving = ref(false);
 const refusal = ref("");
 const failed = ref("");
@@ -115,7 +96,6 @@ async function read(): Promise<void> {
   loading.value = true;
   failed.value = "";
   refusal.value = "";
-  shown.value = false;
 
   try {
     const standing = await shareOf(props.documentId);
@@ -135,7 +115,7 @@ async function read(): Promise<void> {
 }
 
 function explain(error: unknown): void {
-  const code = (error as { data?: { code?: unknown } } | null)?.data?.code;
+  const code = refusalCode(error);
 
   if (code === "bad-request") refusal.value = t("artifact.error.password_length");
   else if (code === "forbidden") failed.value = t("artifact.error.password_forbidden");

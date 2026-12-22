@@ -2,6 +2,7 @@ import { Lexer } from "marked";
 
 import type { Token } from "marked";
 import type { ArtifactAttachment, ArtifactDocument, ArtifactKind } from "../../shared/types";
+import type { Translate } from "bmo-ui/shared/wording";
 
 // How the document screens read what the service answers: a document's kind in the catalogue, its
 // category, number and progress, its contents out of its headings, its body drawn under its title without the
@@ -277,3 +278,10 @@ export function textPreview(bytes: Uint8Array, contentRange: string | null): str
   return total > bytes.byteLength || lines.length > PREVIEW_LINES ? `${shown}\n…` : shown;
 }
 
+/** A kind's name in the pack's word for it, and as written where the pack has none. */
+export function kindName(t: Translate, name: string): string {
+  const key = `artifact.kind.${name}`;
+  const said = t(key);
+
+  return said === key ? name : said;
+}

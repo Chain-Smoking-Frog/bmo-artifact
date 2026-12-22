@@ -96,7 +96,8 @@ export function linkEnded(error: unknown): boolean {
   return refusalCode(error) === "gone";
 }
 
-function refusalCode(error: unknown): unknown {
+/** The service's code for a refusal, where the failure carries one. */
+export function refusalCode(error: unknown): unknown {
   return (error as { data?: { code?: unknown } } | null)?.data?.code;
 }
 

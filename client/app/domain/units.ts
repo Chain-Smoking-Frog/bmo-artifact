@@ -1,6 +1,7 @@
 import { failureText } from "bmo-ui/app/domain/errors";
 
-import { artifactAddress } from "./artifact";
+import { artifactAddress, everyPage } from "./artifact";
+import { refusalCode } from "./shared-document";
 
 import type { AvatarProps } from "@nuxt/ui";
 import type { Translate } from "bmo-ui/shared/wording";
@@ -69,20 +70,7 @@ function unitsAddress(documentId: number, unit?: number): string {
 export function unitRoad(documentId: number): UnitRoad {
   return {
     tree: async () => unitChoices((await $fetch<ArtifactCompanyUnits>(artifactAddress(`/documents/${documentId}/company-units`))).units),
-    read: async () => {
-      const units: number[] = [];
-      let after: number | undefined;
-
-      for (;;) {
-        const page = await $fetch<ArtifactUnitSharePage>(unitsAddress(documentId), { query: { after, limit: 200 } });
-
-        units.push(...page.items.map((share) => share.unit));
-
-        if (!page.more || page.items.length === 0) return units;
-
-        after = page.items[page.items.length - 1]!.id;
-      }
-    },
+    read: async () => (await everyPage<ArtifactUnitSharePage["items"][number]>(`/documents/${documentId}/units`)).map((share) => share.unit),
     share: async (unit) => {
       await $fetch(unitsAddress(documentId), { method: "POST", body: { units: [unit] } });
     },
@@ -99,5 +87,5 @@ const OTHER_COMPANY = "other-company";
  * failure as bmo-ui reads it. */
 export function unitFailure(t: Translate): (error: unknown, fallback: string) => string {
   return (error, fallback) =>
-    (error as { data?: { code?: unknown } } | null)?.data?.code === OTHER_COMPANY ? t("artifact.error.unit_other_company") : failureText(error, fallback);
+    refusalCode(error) === OTHER_COMPANY ? t("artifact.error.unit_other_company") : failureText(error, fallback);
 }

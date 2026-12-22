@@ -14,26 +14,7 @@
         <h1 class="text-xl font-semibold">{{ $t("artifact.preview.protected_title") }}</h1>
 
         <UFormField :label="$t('artifact.label.password')" name="password" :error="refusal === '' ? false : refusal">
-          <UInput
-            v-model="entry.password"
-            :type="shown ? 'text' : 'password'"
-            autocomplete="current-password"
-            :maxlength="128"
-            class="w-full"
-            :ui="{ trailing: 'pe-1' }"
-            data-share-password-field
-          >
-            <template #trailing>
-              <IconButton
-                :label="shown ? $t('artifact.action.hide_password') : $t('artifact.action.show_password')"
-                :icon="shown ? 'i-material-symbols-visibility-off-outline' : 'i-material-symbols-visibility-outline'"
-                size="sm"
-                :aria-pressed="shown"
-                data-share-password-shown
-                @click="shown = !shown"
-              />
-            </template>
-          </UInput>
+          <ArtifactPasswordField v-model="entry.password" autocomplete="current-password" data-share-password-field />
         </UFormField>
 
         <div class="flex justify-end">
@@ -54,33 +35,22 @@
       :chrome="false"
     />
 
-    <div v-else-if="narrow" class="flex min-h-0 flex-1 flex-col">
-      <div class="min-h-0 flex-1 overflow-y-auto">
-        <ArtifactBody v-bind="bodyProps" :references="() => { sideOpen = true; }" />
-      </div>
-
-      <UDrawer v-model:open="sideOpen" :title="$t('artifact.title.references_count', { n: countText(held.references.length) })" :ui="FULL_SHEET">
-        <template #body>
-          <div class="min-h-0 flex-1 overflow-y-auto">
-            <ArtifactReferences v-bind="sideProps" @go="goTo" />
-          </div>
-        </template>
-      </UDrawer>
-    </div>
-
-    <USplitter v-else id="artifact-share-splitter" auto-save-id="bmo-artifact-share-splitter" :items="SIDES" :ui="{ handle: SPLIT_HANDLE }" class="min-h-0 flex-1">
+    <ArtifactPanes
+      v-else
+      id="artifact-share-splitter"
+      v-model:side-open="sideOpen"
+      auto-save-id="bmo-artifact-share-splitter"
+      :narrow="narrow"
+      :references="held.references.length"
+    >
       <template #body>
-        <div class="min-h-0 min-w-0 flex-1 overflow-y-auto">
-          <ArtifactBody v-bind="bodyProps" />
-        </div>
+        <ArtifactBody v-bind="bodyProps" :references="narrow ? () => { sideOpen = true; } : undefined" />
       </template>
 
       <template #side>
-        <div class="min-h-0 min-w-0 flex-1 overflow-y-auto">
-          <ArtifactReferences v-bind="sideProps" @go="goTo" />
-        </div>
+        <ArtifactReferences v-bind="sideProps" @go="goTo" />
       </template>
-    </USplitter>
+    </ArtifactPanes>
   </ScreenFrame>
 </template>
 
@@ -89,13 +59,12 @@ import { failureText } from "bmo-ui/app/domain/errors";
 import { countText } from "bmo-ui/app/domain/numbers";
 import { useNarrow } from "bmo-ui/app/domain/screen";
 import { scrollWithin } from "bmo-ui/app/domain/scroll-within";
-import { FULL_SHEET, SPLIT_HANDLE } from "bmo-ui/app/domain/side-parts";
 import { useI18n } from "vue-i18n";
 
 import { DOCUMENT_PALETTE } from "../../../../shared/document-design";
 import { SHARE_ROBOTS, previewDescription, shareHeadTags } from "../../../../shared/share-head";
 import { followHeadings } from "../../../domain/contents-follow";
-import { activeEntry, bodyWithoutRepeatedTitle, contentsOf } from "../../../domain/document-view";
+import { activeEntry, bodyWithoutRepeatedTitle, contentsOf, kindName } from "../../../domain/document-view";
 import {
   linkEnded,
   openSharedLink,
@@ -118,7 +87,6 @@ import {
 import { followDocument } from "../../../domain/document-follow";
 import { visitorToken } from "../../../domain/visitor";
 
-import type { SplitterItem } from "@nuxt/ui";
 import type { ArtifactAttachment, ArtifactDocument, ArtifactKind, ArtifactReference } from "../../../../shared/types";
 
 // What a share link opens. Every read the page makes carries its token and reads the one document the link
@@ -131,10 +99,6 @@ import type { ArtifactAttachment, ArtifactDocument, ArtifactKind, ArtifactRefere
 definePageMeta({ layout: false });
 
 const { t } = useI18n();
-const SIDES: SplitterItem[] = [
-  { slot: "body", minSize: 40, defaultSize: 72 },
-  { slot: "side", minSize: 16, defaultSize: 28 }
-];
 
 const route = useRoute();
 const narrow = useNarrow("(max-width: 1023px)");
@@ -161,7 +125,6 @@ let gone = false;
 // The password asked for, and why the last try was refused.
 const asking = ref(false);
 const entry = reactive({ password: "" });
-const shown = ref(false);
 const opening = ref(false);
 const refusal = ref("");
 // Until when the link is held after wrong passwords, and the whole seconds left of it, counted down.
@@ -176,15 +139,7 @@ onScopeDispose(() => {
   if (ticking !== null) clearInterval(ticking);
 });
 
-// A kind's name in the pack's word for it, and as written where the pack has none.
-function kindWordOf(name: string): string {
-  const key = `artifact.kind.${name}`;
-  const said = t(key);
-
-  return said === key ? name : said;
-}
-
-const kindText = computed(() => kindWordOf(held.value?.document.kind ?? ""));
+const kindText = computed(() => kindName(t, held.value?.document.kind ?? ""));
 const contents = computed(() => contentsOf(held.value?.markdown ?? "", held.value?.kind?.contentsDepth ?? 2));
 
 const bodyProps = computed(() => ({
@@ -240,7 +195,7 @@ const { data: head } = await useAsyncData(`artifact-share-head:${token.value}`, 
     const image = document.hasPicture ? new URL(sharedPictureAddress(token.value), link.origin).toString() : null;
     // The kind's word leads the description where the page names the kind over the title, as it does for
     // every document but a page.
-    const kindWord = kind.hosted ? null : kindWordOf(document.kind);
+    const kindWord = kind.hosted ? null : kindName(t, document.kind);
     const description = previewDescription(document.description, kindWord, (word, said) =>
       t("artifact.preview.described", { kind: word, description: said })
     );
@@ -398,7 +353,6 @@ async function unlock(): Promise<void> {
     sessionStorage.setItem(token.value, opened.pass);
     pass.value = opened.pass;
     entry.password = "";
-    shown.value = false;
     asking.value = false;
     begin();
   } catch (error) {

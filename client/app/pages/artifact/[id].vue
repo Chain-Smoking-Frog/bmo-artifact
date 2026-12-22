@@ -48,33 +48,23 @@
 
       <ArtifactPageFrame v-else-if="hosted" :key="held.document.changedAt" :title="held.document.title" :labels="held.document.labels" :page="page" />
 
-      <div v-else-if="narrow" class="flex min-h-0 flex-1 flex-col">
-        <div class="artifact-paper min-h-0 flex-1 overflow-y-auto">
-          <ArtifactBody v-bind="bodyProps" />
-        </div>
-
-        <UDrawer v-model:open="sideOpen" :title="$t('artifact.title.references_count', { n: countText(held.references.length) })" :ui="FULL_SHEET">
-          <template #body>
-            <div class="min-h-0 flex-1 overflow-y-auto">
-              <ArtifactReferences v-bind="sideProps" @go="goTo" />
-            </div>
-          </template>
-        </UDrawer>
-      </div>
-
-      <USplitter v-else id="artifact-splitter" auto-save-id="bmo-artifact-splitter" :items="SIDES" :ui="{ handle: SPLIT_HANDLE }" class="min-h-0 flex-1">
+      <ArtifactPanes
+        v-else
+        id="artifact-splitter"
+        v-model:side-open="sideOpen"
+        auto-save-id="bmo-artifact-splitter"
+        :narrow="narrow"
+        :references="held.references.length"
+        body-class="artifact-paper"
+      >
         <template #body>
-          <div class="artifact-paper min-h-0 min-w-0 flex-1 overflow-y-auto">
-            <ArtifactBody v-bind="bodyProps" />
-          </div>
+          <ArtifactBody v-bind="bodyProps" />
         </template>
 
         <template #side>
-          <div class="min-h-0 min-w-0 flex-1 overflow-y-auto">
-            <ArtifactReferences v-bind="sideProps" @go="goTo" />
-          </div>
+          <ArtifactReferences v-bind="sideProps" @go="goTo" />
         </template>
-      </USplitter>
+      </ArtifactPanes>
 
       <ArtifactInstruction v-if="instruction !== null" v-model:open="instructionOpen" :text="instruction" />
 
@@ -89,10 +79,8 @@
 
 <script setup lang="ts">
 import { failureText } from "bmo-ui/app/domain/errors";
-import { countText } from "bmo-ui/app/domain/numbers";
 import { useNarrow } from "bmo-ui/app/domain/screen";
 import { scrollWithin } from "bmo-ui/app/domain/scroll-within";
-import { FULL_SHEET, SPLIT_HANDLE } from "bmo-ui/app/domain/side-parts";
 import { formatStamp } from "bmo-ui/app/domain/time";
 import { TRANSLATION_BATCH, hasTranslator, translated, translatorOf } from "bmo-ui/app/domain/translation";
 import { inject } from "vue";
@@ -116,13 +104,12 @@ import {
 import { followHeadings } from "../../domain/contents-follow";
 import { followDocument } from "../../domain/document-follow";
 import { documentReading, scriptOf } from "../../domain/document-reading";
-import { activeEntry, bodyWithoutRepeatedTitle, contentsOf, instructionOf, kindOf, labelsBesideInstruction, numberText } from "../../domain/document-view";
+import { activeEntry, bodyWithoutRepeatedTitle, contentsOf, instructionOf, kindName, kindOf, labelsBesideInstruction, numberText } from "../../domain/document-view";
 import { usePageActions } from "../../domain/hosted-page";
 import { memberRoad, shareFailure, usePeopleDirectory } from "../../domain/members";
 import { officeMode, officePath, readOfficeFormats } from "../../domain/office";
 import { useTranslationToggle, useWrittenActions } from "../../domain/written-document";
 
-import type { SplitterItem } from "@nuxt/ui";
 import type { BarAction, BarProperty } from "bmo-ui/app/domain/tabs";
 import type { PageServed } from "../../domain/hosted-page";
 import type { Script } from "../../domain/document-reading";
@@ -136,10 +123,6 @@ const { t, te, locale, availableLocales } = useI18n();
 const barOffered = inject("bmo-console-title-bar", null) !== null;
 // Whether the console frames this screen in a panel whose head names it and opens it whole.
 const framed = inject("bmo-console-framed", null) !== null;
-const SIDES: SplitterItem[] = [
-  { slot: "body", minSize: 40, defaultSize: 72 },
-  { slot: "side", minSize: 16, defaultSize: 28 }
-];
 
 const route = useRoute();
 const router = useRouter();
@@ -171,13 +154,7 @@ onScopeDispose(() => {
 
 const kind = computed(() => held.value?.kind ?? null);
 const hosted = computed(() => kind.value?.hosted === true);
-const kindText = computed(() => {
-  const name = held.value?.document.kind ?? "";
-  const key = `artifact.kind.${name}`;
-  const said = t(key);
-
-  return said === key ? name : said;
-});
+const kindText = computed(() => kindName(t, held.value?.document.kind ?? ""));
 
 // The key each locale of the pack names the script its words are written in under (docs/artifact.md, 「Where a
 // person reads it」).

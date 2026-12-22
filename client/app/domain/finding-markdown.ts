@@ -414,7 +414,7 @@ function filePlaces(named: typeof namedFiles): string {
 // text is on the page: a fold with its label and its body, a gallery with its slides, and a place's
 // map with what it is found by. Until then a fold stands open and a gallery as its pictures one under
 // another, so the text says the same before the components arrive.
-const findingBlock: TokenizerAndRendererExtension = {
+const findingBlockExtension: TokenizerAndRendererExtension = {
   name: "findingBlock",
   level: "block",
   // No start is named: a block always follows a blank line, where every block tokenizer is tried,
@@ -458,7 +458,7 @@ const findings = new Marked({
   async: false,
   gfm: true,
   breaks: true,
-  extensions: [findingBlock, marketMoves, bareMarks],
+  extensions: [findingBlockExtension, marketMoves, bareMarks],
   tokenizer: { emStrong: koreanStrong, url: sentenceUrl },
   renderer: {
     html: ({ text }) => escapeHtml(text),
