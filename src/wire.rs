@@ -431,6 +431,16 @@ pub struct ContentQuery {
   pub width: Option<u32>,
 }
 
+impl ContentQuery {
+  /// The file as it is kept, to keep under its name.
+  pub fn kept() -> Self {
+    Self {
+      download: Some(true),
+      ..Self::default()
+    }
+  }
+}
+
 /// How a document's cover picture is sent.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]

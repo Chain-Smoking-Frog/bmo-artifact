@@ -252,10 +252,10 @@ flowchart TD
 - the step once the service answers: the Artifact app published on the account service's delegation chain from
   `deploy/app.toml` with `bmo pocket app` (docs/api.md, 「The console」);
 - the deployment: the deploy tree under `~/.local/share/bmo-artifact`, the data root it shares with the
-  services whose files stand under it, the link that gives a release its local settings, the one unit,
+  services whose files stand under it, the link that gives a release its local settings, the two units,
   and the health a deployment waits on.
 
-The service is one unit, `deploy/bmo-artifact.service`, started as `bmo-artifact serve` and marked `bot`:
+The service is two units. `deploy/bmo-artifact.service` is started as `bmo-artifact serve` and marked `bot`:
 a deployment links and enables it, restarts it, and is up once `bmo-artifact health` answers ready on the
 address the settings name. A stop ends the event streams and lets the calls under way finish,
 and the unit waits for the service to end however long that takes, never escalating the stop to a kill. A
@@ -263,6 +263,8 @@ release reads its own values from `settings.local.toml`, a link into the data ro
 the deployment's backup carries them. A backup of this unit must include the document tables, `imports`,
 `events` and the `searches/` folder under the file root; the whole-data-root backup and its restore drill
 belong to the testbed.
+`deploy/bmo-artifact-office.service` runs the office engine through `bmo-artifact office-engine`, and a
+deployment links, enables and restarts it.
 
 ## Tests
 
@@ -288,7 +290,7 @@ belong to the testbed.
     readers' units count, else one of the service's own that answers the account the test's calls act for as the
     platform administrator. A call on the service's token acts for that account unless it names an owner of its own or is
     made naming no owner on purpose.
-- **The MCP server** is started as a harness starts it and held to its twelve tools; one test reaches a
+- **The MCP server** is started as a harness starts it and held to its tools; one test reaches a
   listening service through it, one publishes a document from a file, and two hold it to the owner its environment
   names, a unit's or none.
 - **The tool a tool host places** has its manifest held to the harness tools, entry by entry, each schema
@@ -317,12 +319,14 @@ belong to the testbed.
 
 ## Dependency check
 
-- **Allowed.** `Cargo.toml` and `client/package.json` may name `bmo-chat`, `bmo-chat-client`,
-  `bmo-console-face` and `bmo-ui` among internal dependencies, and the published clients of the units this
-  service calls, `bmo-explorer` and bmo-web's `bmo-web-client`; `bmo-console-face`, `bmo-explorer` and
-  `bmo-web-client` are taken from their checkouts beside this repository's. No other `bmo-*` package.
+- **Allowed.** `Cargo.toml` and `client/package.json` may name `bmo-app-transport`, `bmo-chat`,
+  `bmo-chat-client`, `bmo-console-face` and `bmo-ui` among internal dependencies, and the published clients of
+  the units this service calls, `bmo-explorer`, `bmo-node-client` and bmo-web's `bmo-web-client`;
+  `bmo-app-transport`, `bmo-console-face`, `bmo-explorer`, `bmo-node-client` and `bmo-web-client` are taken
+  from their checkouts beside this repository's. No other `bmo-*` package.
 - **Enforced.** A test in `tests/` fails the moment any other internal name appears in any `Cargo.toml` or
   `package.json` of the repository, or as the first segment of a path in a Rust file. A manifest's path
-  dependency that reaches outside the repository fails it too, but for those two. The same test holds
+  dependency that reaches outside the repository fails it too, but for those taken from their checkouts. The
+  same test holds
   `client/package.json` to taking bmo-ui for its own install from a file inside the repository.
 - **Other units.** Every other unit is reached through the calls `docs/api.md` lists.

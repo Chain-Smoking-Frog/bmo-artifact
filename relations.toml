@@ -184,8 +184,6 @@ why = "The testbed's health check reads GET /health."
 # no relation: outgoing calls to Microsoft Graph go to a service outside the platform, and the page reader is a
 #   library of this process; the page token road's own service declares and judges who it lends a token to.
 
-# --- #4926
-
 [[relation]]
 subject = "service:project"
 relation = "viewer"

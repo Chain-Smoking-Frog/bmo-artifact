@@ -313,13 +313,7 @@ fn content() -> ArtifactTool {
     "Read a document's file as filed, in base64.",
     "GET /documents/{documentId}/content",
     |client, key: DocumentKey| async move {
-      let asked = ContentQuery {
-        scheme: None,
-        language: None,
-        download: Some(true),
-        width: None,
-      };
-      let content = client.content(key.document_id, &asked).await?;
+      let content = client.content(key.document_id, &ContentQuery::kept()).await?;
 
       Ok::<ContentOutput, ToolFailure>(ContentOutput {
         content: STANDARD.encode(content.bytes),
@@ -352,13 +346,7 @@ async fn stands_in_its_body(client: &ArtifactClient, input: &AttachInput) -> Res
     return Ok(());
   }
 
-  let asked = ContentQuery {
-    scheme: None,
-    language: None,
-    download: Some(true),
-    width: None,
-  };
-  let body = client.content(input.document_id, &asked).await?;
+  let body = client.content(input.document_id, &ContentQuery::kept()).await?;
   let left = left_out(&String::from_utf8_lossy(&body.bytes), [(name, picture)]);
 
   if left.is_empty() {

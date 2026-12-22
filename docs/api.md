@@ -1262,10 +1262,6 @@ worker:
 - **The console that serves this bundle** follows bmo-ui's `docs/console-bundles.md` on the release of bmo-ui
   the bundle names as its layer, and sets this service's share address to the bundle's share page; this
   service answers only callers holding one of its tokens or a unit's key (「Callers」).
-- **The callers of the routes this service no longer serves:** research runs and their settings,
-  narrations, the holding read by a chat id and the filing verbs are gone. A research run or a narration
-  is a client's own work that files through this service's MCP server, and what a caller files is held
-  under the scope it writes.
 - **The deployment's settings** name the account service's address and its server token under `accounts`, or no
   owner reaches any document, no owned document is shared with a member or a unit, and nobody reads the events or
   the scopes or removes an account or a unit.

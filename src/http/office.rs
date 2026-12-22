@@ -49,6 +49,16 @@ fn engine(standing: &Standing) -> Result<&Office, Refused> {
   }
 }
 
+/// The token carrying `access`. The token is a link: it is written as one, an editor's where it changes the file.
+async fn access_token(standing: &Standing, office: &Office, access: &Access) -> Result<String, Refused> {
+  let token = office.key.issue(access);
+  let relation = if access.write { "editor" } else { "viewer" };
+
+  links::issued(standing, &token, relation, access.document, access.until).await?;
+
+  Ok(token)
+}
+
 /// The kept file one document's attachment names, at its place.
 async fn kept_file(
   standing: &Standing,
@@ -142,7 +152,7 @@ impl Route for OpenOffice {
     };
     let issued = now_seconds();
     let until = issued + ACCESS_SECONDS;
-    let token = office.key.issue(&Access {
+    let access = Access {
       document: id,
       attachment,
       key: reader.key().to_owned(),
@@ -151,10 +161,8 @@ impl Route for OpenOffice {
       write: editable,
       until,
       issued,
-    });
-
-    // The token is a link: it is written as one, an editor's where it changes the file.
-    links::issued(standing, &token, if editable { "editor" } else { "viewer" }, id, until).await?;
+    };
+    let token = access_token(standing, office, &access).await?;
 
     Ok(answer(
       StatusCode::OK,
@@ -587,7 +595,7 @@ impl Route for EditOffice {
 
     let issued = now_seconds();
     let until = issued + ACCESS_SECONDS;
-    let token = office.key.issue(&Access {
+    let access = Access {
       document: id,
       attachment,
       key: reader.key().to_owned(),
@@ -599,9 +607,8 @@ impl Route for EditOffice {
       write: true,
       until,
       issued,
-    });
-
-    links::issued(standing, &token, "editor", id, until).await?;
+    };
+    let token = access_token(standing, office, &access).await?;
     // The file stands open while it is worked, so no other way of writing it lands under the engine meanwhile.
     let _window = office.open_window(id, attachment);
     let mut live = LiveFile::open(office, &office.source(id, attachment), &token).await?;
