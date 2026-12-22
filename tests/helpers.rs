@@ -2,7 +2,7 @@
 //! cut at, and a line's `{name}` marks filled in.
 
 use bmo_artifact::helpers::ceiling::{
-  MAX_ANSWER_CHARS, MAX_VALUE_CHARS, Said, cap_items, cap_value, count_text,
+  MAX_ANSWER_CHARS, Said, cap_items, count_text,
 };
 use bmo_artifact::helpers::marks::fill_marks;
 use serde::Deserialize;
@@ -49,17 +49,8 @@ struct ItemCase {
 }
 
 #[derive(Deserialize)]
-struct ValueCase {
-  name: String,
-  text: Vec<Piece>,
-  limit: Option<usize>,
-  expect: Vec<Piece>,
-}
-
-#[derive(Deserialize)]
 struct Cases {
   items: Vec<ItemCase>,
-  values: Vec<ValueCase>,
 }
 
 fn rendering(kind: &str) -> impl Fn(&[String]) -> String {
@@ -92,20 +83,6 @@ fn a_list_is_cut_as_the_typescript_ceiling_cuts_it() {
     assert_eq!(
       (capped.kept.len(), capped.left, capped.note.clone()),
       (case.kept, case.left, case.note.clone()),
-      "{}",
-      case.name
-    );
-  }
-}
-
-#[test]
-fn a_value_is_cut_as_the_typescript_ceiling_cuts_it() {
-  let cases: Cases = serde_json::from_str(CASES).expect("the cases read");
-
-  for case in &cases.values {
-    assert_eq!(
-      cap_value(&joined(&case.text), case.limit.unwrap_or(MAX_VALUE_CHARS)),
-      joined(&case.expect),
       "{}",
       case.name
     );

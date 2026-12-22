@@ -17,24 +17,6 @@ pub const PICTURE_GROUND: Rgb<u8> = Rgb([255, 255, 255]);
 pub const CARD_EDGE: u32 = 1200;
 pub const CARD_QUALITY: u8 = 82;
 
-/// Whether bytes are a JPEG, read off their first bytes. A JPEG has no transparency to lay on anything, so it
-/// is the one picture that is never decoded to ask.
-pub fn is_jpeg(bytes: &[u8]) -> bool {
-  bytes.starts_with(&[0xff, 0xd8, 0xff])
-}
-
-fn decoded(bytes: &[u8]) -> Result<DynamicImage, String> {
-  upright(bytes).map_err(|why| why.0)
-}
-
-/// Whether any pixel of the picture is less than opaque. A PNG may carry an alpha channel every pixel of
-/// which is opaque, and that picture has nothing to lay on white. Refused for bytes that are no picture.
-pub fn is_transparent(bytes: &[u8]) -> Result<bool, String> {
-  let picture = decoded(bytes)?;
-
-  Ok(picture.color().has_alpha() && picture.to_rgba8().pixels().any(|pixel| pixel.0[3] < u8::MAX))
-}
-
 // A picture laid on white and written as JPEG at `quality`. Each edge pixel is composited by its own alpha,
 // so an anti-aliased line keeps its soft edge against the white.
 fn laid_on_white(picture: &DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
@@ -58,17 +40,11 @@ fn laid_on_white(picture: &DynamicImage, quality: u8) -> Result<Vec<u8>, String>
   Ok(written)
 }
 
-/// The picture upright, laid on white and written as JPEG at `quality`. Refused for bytes that are no
-/// picture.
-pub fn jpeg_on_white(bytes: &[u8], quality: u8) -> Result<Vec<u8>, String> {
-  laid_on_white(&decoded(bytes)?, quality)
-}
-
 /// A document's picture as a link to it shows it in a chat app's preview card: its first frame, upright,
 /// fitted inside the card's edge and never enlarged, laid on white and written as JPEG, the one format every
 /// crawler drawing those cards reads. None for bytes that are no picture.
 pub fn card_picture(bytes: &[u8]) -> Option<Vec<u8>> {
-  let picture = decoded(bytes).ok()?;
+  let picture = upright(bytes).ok()?;
   let (width, height) = inside(picture.width(), picture.height(), CARD_EDGE);
   let fitted = if (width, height) == (picture.width(), picture.height()) {
     picture

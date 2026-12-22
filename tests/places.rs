@@ -440,10 +440,6 @@ fn a_storage_value_is_judged_by_the_kind_it_names() {
 
 #[tokio::test]
 async fn a_document_of_an_owner_whose_chain_names_a_library_is_kept_and_read_there() {
-  if support::is_skipped("a_document_of_an_owner_whose_chain_names_a_library_is_kept_and_read_there") {
-    return;
-  }
-
   let (service, chain, microsoft) = over_a_library().await;
   let made = service
     .call_with(
@@ -563,12 +559,6 @@ async fn a_document_of_an_owner_whose_chain_names_a_library_is_kept_and_read_the
 
 #[tokio::test]
 async fn a_page_token_is_asked_under_the_service_s_key_and_under_the_caller_token_where_refused() {
-  if support::is_skipped(
-    "a_page_token_is_asked_under_the_service_s_key_and_under_the_caller_token_where_refused",
-  ) {
-    return;
-  }
-
   let keyed = format!("Bearer {SERVICE_KEY}");
   let caller = format!("Bearer {CALLER}");
 
@@ -598,10 +588,6 @@ async fn a_page_token_is_asked_under_the_service_s_key_and_under_the_caller_toke
 
 #[tokio::test]
 async fn a_filing_no_token_is_lent_for_leaves_nothing() {
-  if support::is_skipped("a_filing_no_token_is_lent_for_leaves_nothing") {
-    return;
-  }
-
   let (service, _chain, microsoft) = over_a_library().await;
 
   *microsoft.down.lock().expect("the road") = true;
@@ -639,10 +625,6 @@ async fn a_filing_no_token_is_lent_for_leaves_nothing() {
 
 #[tokio::test]
 async fn a_links_storage_value_is_judged_and_written_in_the_callers_name() {
-  if support::is_skipped("a_links_storage_value_is_judged_and_written_in_the_callers_name") {
-    return;
-  }
-
   let (service, chain, _microsoft) = over_a_library().await;
   let places = service.call(Method::GET, "/storage-places", None).await;
   let names: Vec<String> = places.json()["places"]
@@ -941,12 +923,6 @@ async fn over_a_node_under(key: Option<&str>) -> (Service, Arc<Chain>, Arc<Machi
 
 #[tokio::test]
 async fn a_synced_place_asks_the_node_under_the_service_s_key_and_under_the_old_tokens_where_refused() {
-  if support::is_skipped(
-    "a_synced_place_asks_the_node_under_the_service_s_key_and_under_the_old_tokens_where_refused",
-  ) {
-    return;
-  }
-
   let (service, _chain, machine) = over_a_node_under(Some(SERVICE_KEY)).await;
   let made = service
     .call_with(
@@ -1014,11 +990,6 @@ fn a_synced_value_is_judged_by_its_kind() {
 
 #[tokio::test]
 async fn a_document_of_an_owner_whose_chain_names_a_synced_folder_is_kept_and_read_there() {
-  if support::is_skipped("a_document_of_an_owner_whose_chain_names_a_synced_folder_is_kept_and_read_there")
-  {
-    return;
-  }
-
   let (service, _chain, machine) = over_a_node().await;
   let made = service
     .call_with(

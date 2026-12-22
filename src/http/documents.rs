@@ -14,7 +14,8 @@ use super::files::{
 };
 use super::readers::{Reader, kept, reached};
 use crate::Refusal;
-use crate::documents::cover::{cover_card, cover_file, inline_cover};
+use crate::documents::cover::{cover_file, inline_cover};
+use crate::documents::ground::card_picture;
 use crate::documents::filing;
 use crate::events::EventKind;
 use crate::helpers::picture as pictures;
@@ -386,7 +387,7 @@ pub async fn picture(
         let card = if inline {
           inline_cover(&String::from_utf8_lossy(&bytes))?
         } else {
-          cover_card(&bytes)?
+          card_picture(&bytes)?
         };
 
         Some(match step.and_then(|step| pictures::drawn(&card, step)) {

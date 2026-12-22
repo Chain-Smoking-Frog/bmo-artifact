@@ -107,15 +107,6 @@ fn variables(palette: &[(String, String)]) -> String {
     .join(";")
 }
 
-/// The palette for the console, which marks its dark mode with the `dark` class on the root.
-pub fn document_palette() -> String {
-  format!(
-    ":root{{{}}}:root.dark{{{}}}",
-    variables(&DESIGN.palettes.light),
-    variables(&DESIGN.palettes.dark)
-  )
-}
-
 // The palette of one scheme, written on the root with the browser's own colour scheme to match.
 fn scheme_palette(scheme: DocumentScheme) -> String {
   let (light, dark) = (variables(&DESIGN.palettes.light), variables(&DESIGN.palettes.dark));

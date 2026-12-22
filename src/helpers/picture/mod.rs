@@ -1,6 +1,5 @@
-//! A picture's type read off its bytes, and a picture as a document of the archive keeps it, copied from
-//! bmo-picture (`docs/inventory.md`, section 5). It reads JPEG, PNG, WebP, GIF, TIFF, AVIF and SVG, and
-//! nothing else.
+//! A picture's type read off its bytes, and a picture as a document of the archive keeps it. It reads JPEG,
+//! PNG, WebP, GIF, TIFF, AVIF and SVG, and nothing else.
 
 mod avif;
 mod svg;
@@ -41,8 +40,8 @@ pub fn raster_type(bytes: &[u8]) -> Option<&'static str> {
   }
 }
 
-// The picture bytes hold, and whether they ask to be turned to stand upright.
-fn decode(bytes: &[u8], upright: bool) -> Result<DynamicImage, NotAPicture> {
+/// The picture bytes hold, turned upright as they ask: a raster picture, an AVIF or an SVG drawing.
+pub fn upright(bytes: &[u8]) -> Result<DynamicImage, NotAPicture> {
   match image::guess_format(bytes) {
     Ok(
       format @ (ImageFormat::Jpeg
@@ -56,9 +55,7 @@ fn decode(bytes: &[u8], upright: bool) -> Result<DynamicImage, NotAPicture> {
       let orientation = decoder.orientation().map_err(failed)?;
       let mut picture = DynamicImage::from_decoder(decoder).map_err(failed)?;
 
-      if upright {
-        picture.apply_orientation(orientation);
-      }
+      picture.apply_orientation(orientation);
 
       Ok(picture)
     }
@@ -66,11 +63,6 @@ fn decode(bytes: &[u8], upright: bool) -> Result<DynamicImage, NotAPicture> {
     _ if svg::is_svg(bytes) => svg::decode(bytes),
     _ => Err(failed("unsupported image format")),
   }
-}
-
-/// The picture bytes hold, turned upright as they ask: a raster picture, an AVIF or an SVG drawing.
-pub fn upright(bytes: &[u8]) -> Result<DynamicImage, NotAPicture> {
-  decode(bytes, true)
 }
 
 /// The size a picture is brought inside a square of `limit` pixels at, never larger than it stands.
@@ -102,7 +94,7 @@ pub fn archived(bytes: &[u8], archived: Archived) -> Option<Vec<u8>> {
     return None;
   }
 
-  let picture = decode(bytes, true).ok()?;
+  let picture = upright(bytes).ok()?;
   let (width, height) = inside(picture.width(), picture.height(), archived.max_dimension);
   let brought = if (width, height) == (picture.width(), picture.height()) {
     picture
@@ -153,7 +145,7 @@ pub fn drawn(bytes: &[u8], width: u32) -> Option<(Vec<u8>, &'static str)> {
     return None;
   }
 
-  let picture = decode(bytes, true).ok()?;
+  let picture = upright(bytes).ok()?;
 
   if picture.width() <= width {
     return None;

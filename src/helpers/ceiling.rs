@@ -4,9 +4,6 @@
 /// The most characters one answer holds before it is cut.
 pub const MAX_ANSWER_CHARS: usize = 30_000;
 
-/// How much of a single long value stands before it is cut, where one value is the whole answer.
-pub const MAX_VALUE_CHARS: usize = 2_000;
-
 /// How a verb names what it cut, in its own terms: the unit it counts, how to ask for the rest, and
 /// the ceiling where it is not the standing one.
 #[derive(Clone, Copy, Debug)]
@@ -110,15 +107,4 @@ pub fn cap_items<'a, T>(items: &'a [T], render: impl Fn(&[T]) -> String, said: S
     left,
     note: Some(note),
   }
-}
-
-/// One long value cut where it stands, with how much was cut said in place of the rest.
-pub fn cap_value(text: &str, limit: usize) -> String {
-  let held = chars(text);
-
-  if held <= limit {
-    return text.to_owned();
-  }
-
-  format!("{}…(+{} chars)", text.chars().take(limit).collect::<String>(), count_text(held - limit))
 }

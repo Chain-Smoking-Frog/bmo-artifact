@@ -3,19 +3,13 @@
 
 use std::io::Cursor;
 
-use bmo_artifact::documents::ground::{is_jpeg, is_transparent, jpeg_on_white};
+use bmo_artifact::documents::ground::card_picture;
 use image::{ImageFormat, Rgba, RgbaImage};
 
-// A diagram as a search keeps one: a transparent ground, a black stroke across the middle, and a
-// half-transparent black pixel beside it as an anti-aliased edge has.
+// A diagram as a search keeps one, in blocks a JPEG keeps apart: a transparent ground, a black stroke and a
+// half-transparent black as an anti-aliased edge has, each eight pixels square.
 fn diagram() -> Vec<u8> {
-  let mut drawn = RgbaImage::from_pixel(8, 8, Rgba([0, 0, 0, 0]));
-
-  for x in 0..8 {
-    drawn.put_pixel(x, 4, Rgba([0, 0, 0, 255]));
-  }
-
-  drawn.put_pixel(3, 3, Rgba([0, 0, 0, 128]));
+  let drawn = RgbaImage::from_fn(24, 8, |x, _| Rgba([0, 0, 0, [0, 255, 128][(x / 8) as usize]]));
 
   png(&drawn)
 }
@@ -35,19 +29,10 @@ fn grey_at(bytes: &[u8], x: u32, y: u32) -> [u8; 3] {
 // lines black on black in a room.
 #[test]
 fn turns_the_transparent_ground_white_keeps_the_stroke_black_and_blends_the_soft_edge() {
-  let jpeg = jpeg_on_white(&diagram(), 100).unwrap();
+  let jpeg = card_picture(&diagram()).unwrap();
 
-  assert!(is_jpeg(&jpeg));
-  assert!(grey_at(&jpeg, 0, 0).iter().all(|value| *value > 245));
-  assert!(grey_at(&jpeg, 0, 4).iter().all(|value| *value < 10));
-  assert!(grey_at(&jpeg, 3, 3).iter().all(|value| *value > 100 && *value < 160));
-}
-
-#[test]
-fn is_asked_for_only_where_a_pixel_is_less_than_opaque() {
-  let opaque_with_alpha = png(&RgbaImage::from_pixel(4, 4, Rgba([0, 0, 0, 255])));
-
-  assert!(is_transparent(&diagram()).unwrap());
-  assert!(!is_transparent(&opaque_with_alpha).unwrap());
-  assert!(is_transparent(b"no picture").is_err());
+  assert_eq!(image::guess_format(&jpeg).unwrap(), ImageFormat::Jpeg);
+  assert!(grey_at(&jpeg, 4, 4).iter().all(|value| *value > 245));
+  assert!(grey_at(&jpeg, 12, 4).iter().all(|value| *value < 10));
+  assert!(grey_at(&jpeg, 20, 4).iter().all(|value| *value > 100 && *value < 160));
 }

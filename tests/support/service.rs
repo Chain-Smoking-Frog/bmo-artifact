@@ -128,42 +128,28 @@ fn folder_of(files: &[(&str, &[u8])]) -> tempfile::TempDir {
   folder
 }
 
-/// The web as the stand-in reader serves it: pages, pictures and previews by address, and every address
-/// asked written down.
+/// The web as the stand-in reader serves it: pages, pictures and previews by address.
 #[derive(Default)]
 pub struct Web {
   pub pages: Mutex<HashMap<String, PageMarkup>>,
   pub pictures: Mutex<HashMap<String, Picture>>,
   pub previews: Mutex<HashMap<String, Preview>>,
-  pub asked: Mutex<Vec<String>>,
-}
-
-impl Web {
-  fn asked(&self, url: &str) {
-    self.asked.lock().expect("the book").push(url.to_owned());
-  }
 }
 
 impl PageReader for Web {
   fn page<'a>(&'a self, url: &'a str) -> Reading<'a, PageMarkup> {
-    self.asked(url);
-
     let found = self.pages.lock().expect("the book").get(url).cloned();
 
     Box::pin(async move { found.ok_or_else(|| format!("{url} answered 404")) })
   }
 
   fn picture<'a>(&'a self, url: &'a str) -> Reading<'a, Picture> {
-    self.asked(url);
-
     let found = self.pictures.lock().expect("the book").get(url).cloned();
 
     Box::pin(async move { found.ok_or_else(|| format!("{url} answered 404")) })
   }
 
   fn preview<'a>(&'a self, url: &'a str) -> Reading<'a, Preview> {
-    self.asked(url);
-
     let found = self.previews.lock().expect("the book").get(url).cloned();
 
     Box::pin(async move { found.ok_or_else(|| format!("{url} answered 404")) })

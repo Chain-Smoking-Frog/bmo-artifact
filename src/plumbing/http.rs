@@ -285,11 +285,6 @@ impl Standing {
     Self::build(settings, reader, key)
   }
 
-  /// What the settings name, the web read through `reader`, the account service called under no key.
-  pub fn with_reader(settings: Settings, reader: Arc<dyn PageReader>) -> Result<Self, StandingError> {
-    Self::build(settings, reader, None)
-  }
-
   /// What the settings name, the web read through `reader`, the account service called under `key` where one is
   /// given.
   pub fn build(

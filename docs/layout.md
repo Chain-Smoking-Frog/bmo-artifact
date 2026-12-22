@@ -283,8 +283,7 @@ belong to the testbed.
     need not hold, while the plain drop stops an autovacuum worker itself.
   - Before a binary makes its first database it drops every template and copy whose process no longer
     runs on this machine and that no session is on, so a binary that ended or was killed leaves nothing
-    behind past the next run. The sweep reads these two names and the two a checkout behind this rule
-    still makes them under, `bmo_rs_tmpl_` and `bmo_rs_copy_`, and no other.
+    behind past the next run. The sweep reads these two names and no other.
   - A stand-in account service listens on a port of the test's own, answering the reads this service makes of
     it from the users and units the test places, and the settings name it: one the test stands up where the
     readers' units count, else one of the service's own that answers the account the test's calls act for as the

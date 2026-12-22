@@ -154,11 +154,5 @@ pub fn inline_cover(html: &str) -> Option<Vec<u8>> {
   read_html(html, PICTURE_STEM)
     .pictures
     .iter()
-    .find_map(|picture| cover_card(&picture.bytes))
-}
-
-/// The cover drawn as a preview card shows it: upright, inside its edge, laid on white, as JPEG. None where
-/// the file is no picture.
-pub fn cover_card(bytes: &[u8]) -> Option<Vec<u8>> {
-  card_picture(bytes)
+    .find_map(|picture| card_picture(&picture.bytes))
 }

@@ -16,9 +16,6 @@ use sqlx::{Connection as _, Executor};
 const TEMPLATE: &str = "bmo_artifact_test_tmpl_";
 /// What a copy's name begins with, followed by the process that made it and a count.
 const COPY: &str = "bmo_artifact_test_copy_";
-/// The names a checkout behind this module still makes its templates and copies under, which the sweep
-/// drops as it drops its own.
-const FORMER: [&str; 2] = ["bmo_rs_tmpl_", "bmo_rs_copy_"];
 /// How many times a drop ends the database's sessions and tries again before it gives up.
 const DROP_ATTEMPTS: usize = 3;
 
@@ -181,7 +178,6 @@ async fn sweep() {
 fn process_of(name: &str) -> Option<u32> {
   let rest = [TEMPLATE, COPY]
     .into_iter()
-    .chain(FORMER)
     .find_map(|prefix| name.strip_prefix(prefix))?;
   let (process, count) = rest.split_once('_').unwrap_or((rest, "0"));
 

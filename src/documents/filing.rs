@@ -6,7 +6,7 @@
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use sea_orm::{ConnectionTrait, DatabaseConnection, TransactionTrait};
 
-use super::cover::cover_card;
+use super::ground::card_picture;
 use super::editing;
 use super::page_reading::{
   PICTURE_STEM, collapsed, cut_description, markdown_description, page_description, read_html,
@@ -66,7 +66,7 @@ fn page(title: Option<&str>, html: &str) -> Result<Written, Refusal> {
     file: html.to_owned(),
     file_name: PAGE_FILE,
     references: Vec::new(),
-    inline_picture: reading.pictures.iter().any(|picture| cover_card(&picture.bytes).is_some()),
+    inline_picture: reading.pictures.iter().any(|picture| card_picture(&picture.bytes).is_some()),
   })
 }
 
