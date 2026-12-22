@@ -4,7 +4,7 @@
 
 use sea_orm::{ConnectionTrait, QueryResult};
 
-use super::{all, run};
+use super::{all, page, run};
 use crate::plumbing::refusal::Refusal;
 use crate::wire::UnitShare;
 
@@ -36,12 +36,8 @@ pub async fn list(
     vec![document_id.into(), after.unwrap_or(i64::MIN).into(), (limit + 1).into()],
   )
   .await?;
-  let mut units = rows.iter().map(unit_of).collect::<Result<Vec<_>, _>>()?;
-  let more = units.len() as i64 > limit;
-
-  units.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
-
-  Ok((units, more))
+  let units = rows.iter().map(unit_of).collect::<Result<Vec<_>, _>>()?;
+  Ok(page(units, limit))
 }
 
 /// One document shared with every unit of `units` at `now`, a unit already sharing it kept as it stands; the

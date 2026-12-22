@@ -4,7 +4,7 @@
 use sea_orm::ConnectionTrait;
 use serde_json::Value;
 
-use super::{all, now_ms, one, run};
+use super::{all, now_ms, one, page, run};
 use crate::plumbing::refusal::Refusal;
 use crate::wire::Event;
 
@@ -118,7 +118,7 @@ pub async fn of_document<C: ConnectionTrait>(
 
 // Rows of events read as a page of at most `limit`, and whether more stood past it.
 fn paged(rows: &[sea_orm::QueryResult], limit: i64) -> Result<(Vec<Event>, bool), Refusal> {
-  let mut events = rows
+  let events = rows
     .iter()
     .map(|row| {
       let data: String = row.try_get("", "data")?;
@@ -133,9 +133,5 @@ fn paged(rows: &[sea_orm::QueryResult], limit: i64) -> Result<(Vec<Event>, bool)
       })
     })
     .collect::<Result<Vec<_>, Refusal>>()?;
-  let more = events.len() as i64 > limit;
-
-  events.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
-
-  Ok((events, more))
+  Ok(page(events, limit))
 }

@@ -2,7 +2,7 @@
 
 use sea_orm::{ConnectionTrait, QueryResult};
 
-use super::{all, one, run};
+use super::{all, one, page, run};
 use crate::plumbing::refusal::Refusal;
 
 /// One reference's row.
@@ -39,12 +39,8 @@ pub async fn list<C: ConnectionTrait>(
     vec![document_id.into(), after.unwrap_or(i64::MIN).into(), (limit + 1).into()],
   )
   .await?;
-  let mut cited = rows.iter().map(cited_of).collect::<Result<Vec<_>, _>>()?;
-  let more = cited.len() as i64 > limit;
-
-  cited.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
-
-  Ok((cited, more))
+  let cited = rows.iter().map(cited_of).collect::<Result<Vec<_>, _>>()?;
+  Ok(page(cited, limit))
 }
 
 /// One reference of a document, none where the document holds no such reference.

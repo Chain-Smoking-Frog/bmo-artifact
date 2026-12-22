@@ -51,12 +51,21 @@ pub fn now_ms() -> i64 {
   chrono::Utc::now().timestamp_millis()
 }
 
-/// How many members a page holds at most: `limit`, 30 where none is given, held to 200; none where it is
+/// How many members a page holds at most: `limit`, 30 where none is given, held to 200; refused where it is
 /// not a whole number from 1.
-pub fn page_limit(limit: Option<i64>) -> Option<i64> {
+pub fn page_limit(limit: Option<i64>) -> Result<i64, Refusal> {
   match limit {
-    None => Some(30),
-    Some(asked) if asked >= 1 => Some(asked.min(200)),
-    Some(_) => None,
+    None => Ok(30),
+    Some(asked) if asked >= 1 => Ok(asked.min(200)),
+    Some(_) => Err(Refusal::bad("limit is a whole number from 1")),
   }
+}
+
+/// `items`, read one past `limit`, as a page of at most `limit`, and whether more stand past them.
+pub fn page<T>(mut items: Vec<T>, limit: i64) -> (Vec<T>, bool) {
+  let more = items.len() as i64 > limit;
+
+  items.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+
+  (items, more)
 }

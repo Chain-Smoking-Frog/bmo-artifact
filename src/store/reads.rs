@@ -7,7 +7,7 @@ use sea_orm::{ConnectionTrait, Value};
 use super::documents::{COLUMNS, LEFT_A_DOCUMENT, row_of};
 use super::member_shares::permission_of;
 use super::reach::Reader;
-use super::{all, now_ms, run};
+use super::{all, now_ms, page, run};
 use crate::plumbing::refusal::Refusal;
 use crate::wire::{Document, DocumentReads, RecentRead};
 
@@ -67,7 +67,7 @@ pub async fn most_read<C: ConnectionTrait>(
     values,
   )
   .await?;
-  let mut items = rows
+  let items = rows
     .iter()
     .map(|row| -> Result<DocumentReads, Refusal> {
       Ok(DocumentReads {
@@ -79,11 +79,7 @@ pub async fn most_read<C: ConnectionTrait>(
       })
     })
     .collect::<Result<Vec<_>, _>>()?;
-  let more = items.len() as i64 > limit;
-
-  items.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
-
-  Ok((items, more))
+  Ok(page(items, limit))
 }
 
 /// The documents one reader opened in the days counted, the one opened last first and the newest first among equals;
@@ -112,7 +108,7 @@ pub async fn recent<C: ConnectionTrait>(
     values,
   )
   .await?;
-  let mut items = rows
+  let items = rows
     .iter()
     .map(|row| -> Result<RecentRead, Refusal> {
       Ok(RecentRead {
@@ -124,9 +120,5 @@ pub async fn recent<C: ConnectionTrait>(
       })
     })
     .collect::<Result<Vec<_>, _>>()?;
-  let more = items.len() as i64 > limit;
-
-  items.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
-
-  Ok((items, more))
+  Ok(page(items, limit))
 }

@@ -4,7 +4,7 @@
 
 use sea_orm::{ConnectionTrait, QueryResult};
 
-use super::{all, one, run};
+use super::{all, one, page, run};
 use crate::plumbing::refusal::Refusal;
 use crate::wire::{MemberShare, Permission};
 
@@ -45,12 +45,8 @@ pub async fn list(
     vec![document_id.into(), after.unwrap_or(i64::MIN).into(), (limit + 1).into()],
   )
   .await?;
-  let mut members = rows.iter().map(member_of).collect::<Result<Vec<_>, _>>()?;
-  let more = members.len() as i64 > limit;
-
-  members.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
-
-  Ok((members, more))
+  let members = rows.iter().map(member_of).collect::<Result<Vec<_>, _>>()?;
+  Ok(page(members, limit))
 }
 
 /// One document shared with every member of `users` under `permission` at `now`, a member already sharing it

@@ -93,7 +93,7 @@ impl Route for ListDocumentReads {
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let asked: DocumentReadsQuery = call.query()?;
-    let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
+    let limit = page_limit(asked.limit)?;
     let listing = Reader::of(&call)?.listing(call.standing()).await?;
     let (items, more) = reads::most_read(call.standing().db()?, limit, &listing.reader()).await?;
 
@@ -124,7 +124,7 @@ impl Route for ListRecentReads {
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let asked: DocumentReadsQuery = call.query()?;
-    let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
+    let limit = page_limit(asked.limit)?;
     let reader = Reader::of(&call)?;
     let listing = reader.listing(call.standing()).await?;
     let by = ReadBy::of(&reader).key();

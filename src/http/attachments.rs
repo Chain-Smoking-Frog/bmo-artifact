@@ -25,7 +25,7 @@ use crate::wire::{
 
 /// A page of a document's attachments, in the order they were kept.
 pub async fn attachment_page(standing: &Standing, id: i64, asked: &PageQuery) -> Result<Response, Refused> {
-  let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
+  let limit = page_limit(asked.limit)?;
 
   document(standing, id).await?;
 

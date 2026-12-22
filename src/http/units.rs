@@ -181,7 +181,7 @@ impl Route for ListUnits {
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let id = kept(&mut call).await?;
     let asked: PageQuery = call.query()?;
-    let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
+    let limit = page_limit(asked.limit)?;
     let (items, more) = unit_shares::list(call.standing().db()?, id, asked.after, limit).await?;
 
     Ok(answer(StatusCode::OK, &UnitSharePage { items, more }))

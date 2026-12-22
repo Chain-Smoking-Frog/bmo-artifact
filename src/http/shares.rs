@@ -150,7 +150,7 @@ impl Route for ListShares {
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let asked: SharesQuery = call.query()?;
-    let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
+    let limit = page_limit(asked.limit)?;
     let standing = call.standing();
 
     sweep(standing).await?;

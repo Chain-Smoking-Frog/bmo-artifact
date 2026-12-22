@@ -46,7 +46,7 @@ async fn cited(call: &mut Call) -> Result<Cited, Refused> {
 
 /// A page of the pages a document refers to, with what is kept of their previews.
 pub async fn reference_page(standing: &Standing, id: i64, asked: &PageQuery) -> Result<Response, Refused> {
-  let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
+  let limit = page_limit(asked.limit)?;
 
   document(standing, id).await?;
 

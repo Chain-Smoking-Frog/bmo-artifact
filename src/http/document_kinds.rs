@@ -20,7 +20,7 @@ impl Route for ListDocumentKinds {
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let asked: PageQuery = call.query()?;
-    let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
+    let limit = page_limit(asked.limit)?;
     // A kind's place in the catalogue is its cursor, counted from 1.
     let skip = usize::try_from(asked.after.unwrap_or(0).max(0)).unwrap_or(usize::MAX);
     let rest: Vec<_> = KINDS.iter().skip(skip).collect();

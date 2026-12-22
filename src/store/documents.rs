@@ -5,7 +5,7 @@ use sea_orm::{ConnectionTrait, QueryResult, Value};
 
 use super::member_shares::permission_of;
 use super::reach::{Owner, Reader};
-use super::{all, now_ms, one, run};
+use super::{all, now_ms, one, page, run};
 use crate::kinds;
 use crate::plumbing::refusal::Refusal;
 use crate::wire::{Document, DocumentsQuery, LabelValue, Labels};
@@ -193,7 +193,7 @@ pub async fn list<C: ConnectionTrait>(
     values,
   )
   .await?;
-  let mut documents = rows
+  let documents = rows
     .iter()
     .map(|row| -> Result<Document, Refusal> {
       Ok(Document {
@@ -202,11 +202,7 @@ pub async fn list<C: ConnectionTrait>(
       })
     })
     .collect::<Result<Vec<_>, _>>()?;
-  let more = documents.len() as i64 > limit;
-
-  documents.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
-
-  Ok((documents, more))
+  Ok(page(documents, limit))
 }
 
 /// The document number a phrase names: its digits alone, a leading `#` aside.
@@ -241,7 +237,7 @@ pub async fn label_values<C: ConnectionTrait>(
     values,
   )
   .await?;
-  let mut items = rows
+  let items = rows
     .iter()
     .map(|row| -> Result<LabelValue, Refusal> {
       Ok(LabelValue {
@@ -250,11 +246,7 @@ pub async fn label_values<C: ConnectionTrait>(
       })
     })
     .collect::<Result<Vec<_>, _>>()?;
-  let more = items.len() as i64 > limit;
-
-  items.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
-
-  Ok((items, more))
+  Ok(page(items, limit))
 }
 
 /// The `category` label filled on a document where it carries none or a blank one, in one atomic

@@ -14,7 +14,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sea_orm::{ConnectionTrait, QueryResult, Value};
 
 use super::reach::Reader;
-use super::{all, one, run};
+use super::{all, one, page, run};
 use crate::plumbing::refusal::Refusal;
 use crate::wire::Share;
 
@@ -213,12 +213,8 @@ pub async fn list(
     values,
   )
   .await?;
-  let mut links = rows.iter().map(link_of).collect::<Result<Vec<_>, _>>()?;
-  let more = links.len() as i64 > limit;
-
-  links.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
-
-  Ok((links, more))
+  let links = rows.iter().map(link_of).collect::<Result<Vec<_>, _>>()?;
+  Ok(page(links, limit))
 }
 
 /// Every live link with no password, each the one of its document, as the rows stand at `now` in epoch seconds:

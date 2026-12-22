@@ -20,7 +20,7 @@ impl Route for ListLabelValues {
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let asked: LabelValuesQuery = call.query()?;
-    let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
+    let limit = page_limit(asked.limit)?;
     let key = asked.key.trim();
 
     if key.is_empty() {

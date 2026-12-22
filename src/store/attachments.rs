@@ -3,7 +3,7 @@
 
 use sea_orm::{ConnectionTrait, QueryResult};
 
-use super::{all, now_ms, one, run};
+use super::{all, now_ms, one, page, run};
 use crate::plumbing::refusal::Refusal;
 use crate::wire::Attachment;
 
@@ -47,12 +47,8 @@ pub async fn list<C: ConnectionTrait>(
     vec![document_id.into(), after.unwrap_or(i64::MIN).into(), (limit + 1).into()],
   )
   .await?;
-  let mut kept = rows.iter().map(kept_of).collect::<Result<Vec<_>, _>>()?;
-  let more = kept.len() as i64 > limit;
-
-  kept.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
-
-  Ok((kept, more))
+  let kept = rows.iter().map(kept_of).collect::<Result<Vec<_>, _>>()?;
+  Ok(page(kept, limit))
 }
 
 /// One file of a document, none where the document keeps no such file.

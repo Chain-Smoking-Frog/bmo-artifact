@@ -48,7 +48,7 @@ impl Route for ListDocuments {
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let asked: DocumentsQuery = call.query()?;
-    let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
+    let limit = page_limit(asked.limit)?;
     let listing = Reader::of(&call)?.listing(call.standing()).await?;
     let reader = listing.reader();
     let (items, more) = documents::list(call.standing().db()?, &asked, limit, &reader).await?;
