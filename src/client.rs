@@ -88,8 +88,6 @@ impl ClientFailure {
 /// Bytes the service answered with, and their type.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
-  /// 200 for the whole, 206 for a range.
-  pub status: u16,
   pub media_type: String,
   pub bytes: Vec<u8>,
 }
@@ -291,7 +289,6 @@ impl ArtifactClient {
 
   async fn bytes(&self, request: RequestBuilder) -> Result<Content, ClientFailure> {
     let response = self.sent(request).await?;
-    let status = response.status().as_u16();
     let media_type = response
       .headers()
       .get(header::CONTENT_TYPE)
@@ -301,7 +298,6 @@ impl ArtifactClient {
     let bytes = response.bytes().await.map_err(|why| ClientFailure::Unread(why.to_string()))?;
 
     Ok(Content {
-      status,
       media_type,
       bytes: bytes.to_vec(),
     })

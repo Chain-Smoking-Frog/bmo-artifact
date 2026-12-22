@@ -497,6 +497,10 @@ async fn a_file_the_engine_shows_alone_is_never_saved() {
   let address = service.listening().await;
   let wopi = format!("{address}/wopi/documents/{id}/attachments/{file}");
   let client = reqwest::Client::new();
+  let info = client.get(format!("{wopi}?access_token={token}")).send().await.expect("an answer");
+
+  assert_eq!(info.json::<Value>().await.expect("JSON")["UserCanWrite"], false);
+
   let refused = client
     .post(format!("{wopi}/contents?access_token={token}"))
     .body("changed")

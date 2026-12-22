@@ -113,9 +113,8 @@ The plumbing is what every command and every route stands on, and it knows none 
 - **A command** answers the lines it prints, or a refusal said in its own sentence; the binary prints the
   lines on standard output and a refusal on standard error, and ends 0 or 1.
 - **The shell** a command stands on is its settings, the database they name, opened on the first
-  statement asked of it, and the
-  document wording they name, read when the shell is made. `nouns` stands on none: it is answered
-  before the shell is made, so `bmo`'s question reaches the binary run from any directory.
+  statement asked of it, and the document wording they name, read when the shell is made. `nouns` stands on
+  none: it is answered before the shell is made, so `bmo`'s question reaches the binary run from any directory.
 - **A route** declares its method, its path, its answer and its OpenAPI operation: its parameters, its
   body, its answers and the codes it can refuse with. It also declares how far the console's token reaches
   it: not at all, as a share read or the share head, or as a screen's call; the console face's guard holds
