@@ -186,7 +186,10 @@ async fn a_page_is_filed_as_its_html_and_goes_out_as_a_hosted_page() {
   let hosted = service.call(Method::GET, &format!("/documents/{id}/content?scheme=light"), None).await;
   let text = String::from_utf8(hosted.bytes.clone()).expect("text");
 
-  assert!(hosted.header("content-security-policy").starts_with("sandbox"));
+  let policy = hosted.header("content-security-policy");
+
+  assert!(policy.starts_with("sandbox"));
+  assert!(policy.contains("; connect-src 'self' https://documents.invalid;"), "{policy}");
   assert!(text.starts_with("<!doctype html>") && text.contains("data-archive-sheet"), "{text}");
 
   let kept = service.call(Method::GET, &format!("/documents/{id}/content?download=true"), None).await;

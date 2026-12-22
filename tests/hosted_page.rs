@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use bmo_artifact::design::{DocumentScheme, PageDesign, page_sheet};
 use bmo_artifact::http::hosted_page::{
-  CLIPBOARD_BRIDGE, LINK_BRIDGE, PageSounds, SoundFile, answered_scheme, hosted_page, page_design,
-  page_prelude, picture_bridge, reader_scheme, scheme_bridge, sound_bridge, writes_sound,
+  CLIPBOARD_BRIDGE, LINK_BRIDGE, PageSounds, SoundFile, answered_scheme, hosted_page, hosted_page_policy,
+  page_design, page_prelude, picture_bridge, reader_scheme, scheme_bridge, sound_bridge, writes_sound,
 };
 
 use DocumentScheme::{Dark, Light, System};
@@ -80,6 +80,16 @@ fn the_picture_bridge_reads_the_one_rule_the_console_reads() {
     "{bridge}"
   );
   assert!(bridge.ends_with("})</script>"), "{bridge}");
+}
+
+// ---------------------------------------------------------------- what a page is let reach
+
+#[test]
+fn names_the_public_origin_beside_self_where_the_page_may_connect() {
+  let policy = hosted_page_policy("https://example.com:8443/share/");
+
+  assert!(policy.contains("; connect-src 'self' https://example.com:8443;"), "{policy}");
+  assert!(hosted_page_policy("").contains("; connect-src 'self';"));
 }
 
 // ---------------------------------------------------------------- the design a page is drawn in
@@ -247,8 +257,9 @@ fn hands_a_page_that_writes_a_sound_the_player_and_its_sounds_after_the_other_li
   let bridge = sound_bridge(&sounds(), Some(Dark));
 
   assert!(bridge.starts_with(
-    r#"<script data-archive-prelude defer src="../../player/bmo-audio-player.0123456789abcdef.js"></script><script data-archive-prelude>((sounds) => {"#
+    r#"<script data-archive-prelude defer src="../../player/bmo-audio-player.0123456789abcdef.js"></script><style data-archive-prelude>:where(audio[data-archive-waiting]"#
   ));
+  assert!(bridge.contains("</style><script data-archive-prelude>((sounds) => {"), "{bridge}");
   assert!(bridge.contains(r#""files":{"narration-ko.ogg":{"#), "{bridge}");
   assert!(bridge.contains(r#""play":"../../readings/abc/attachments/7""#), "{bridge}");
   assert!(

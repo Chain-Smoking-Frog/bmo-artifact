@@ -352,7 +352,11 @@ pub async fn send(
     response
   };
   let headers = response.headers_mut();
-  let policy = if page { hosted_page_policy() } else { KEPT_FILE_POLICY.to_owned() };
+  let policy = if page {
+    hosted_page_policy(&standing.settings.share.address)
+  } else {
+    KEPT_FILE_POLICY.to_owned()
+  };
 
   set(headers, header::CONTENT_SECURITY_POLICY, &policy);
   set(headers, header::REFERRER_POLICY, "no-referrer");

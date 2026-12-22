@@ -1,0 +1,1 @@
+:where(audio[data-archive-waiting]:not([hidden])) { display: block; width: 100%; height: 48px; visibility: hidden }

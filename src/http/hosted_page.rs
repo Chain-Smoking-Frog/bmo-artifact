@@ -16,6 +16,7 @@ use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
 
 use crate::design::{DocumentScheme, PageDesign, default_scheme, page_sheet, viewer};
+use crate::office::public_parts;
 
 #[derive(Deserialize)]
 struct Hosting {
@@ -29,12 +30,18 @@ static HOSTING: LazyLock<Hosting> = LazyLock::new(|| {
 });
 
 /// What a hosted page is let do: run its own scripts and draw what it carries or loads over https, open no
-/// connection, submit no form, and be framed only by the console. It opens on the sandbox the page runs in,
+/// connection but to the address it was served from, submit no form, and be framed only by the console. The
+/// public address is named beside `'self'`, which WebKit does not match in a sandboxed page. It opens on the sandbox the page runs in,
 /// the one list of permissions the console's own frame gives the page it stands too; neither grants the
 /// same origin.
-pub fn hosted_page_policy() -> String {
+pub fn hosted_page_policy(address: &str) -> String {
+  let public = public_parts(address).map(|(origin, _)| origin);
+
   std::iter::once(format!("sandbox {}", HOSTING.sandbox))
-    .chain(HOSTING.policy.iter().cloned())
+    .chain(HOSTING.policy.iter().map(|directive| match &public {
+      Some(origin) if directive.starts_with("connect-src ") => format!("{directive} {origin}"),
+      _ => directive.clone(),
+    }))
     .collect::<Vec<_>>()
     .join("; ")
 }
@@ -174,7 +181,7 @@ fn script_text(value: &impl Serialize) -> String {
 }
 
 /// The lines that stand each of a page's sounds in the design's player: the player's script, deferred so
-/// the page is drawn first, and the design's sound bridge called with the page's sounds and the scheme the
+/// the page is drawn first, the sheet that holds a waiting sound's place, and the design's sound bridge called with the page's sounds and the scheme the
 /// player is drawn in.
 pub fn sound_bridge(sounds: &PageSounds, scheme: Option<DocumentScheme>) -> String {
   let script = sounds.player.as_ref().map_or_else(String::new, |player| {
@@ -187,7 +194,8 @@ pub fn sound_bridge(sounds: &PageSounds, scheme: Option<DocumentScheme>) -> Stri
   handed["scheme"] = scheme.map(DocumentScheme::word).into();
 
   format!(
-    "{script}<script data-archive-prelude>{}({})</script>",
+    "{script}<style data-archive-prelude>{}</style><script data-archive-prelude>{}({})</script>",
+    include_str!("../../client/design/bridges/sound.css").trim_end(),
     include_str!("../../client/design/bridges/sound.js").trim_end(),
     script_text(&handed)
   )

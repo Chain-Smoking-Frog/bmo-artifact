@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { chromium } from "playwright-core";
+import { chromium, webkit } from "playwright-core";
 
 import hosting from "../../design/hosted-page.json";
 import { HOSTED_PAGE_SANDBOX } from "../../shared/config";
 
-import type { Browser, Page } from "playwright-core";
+import type { Browser, BrowserType, Frame, Page } from "playwright-core";
 
 // A page's sounds and its questions about the scheme (`docs/artifact.md`, "An HTML page"), checked in a real
 // browser where the page stands in a frame sandboxed as the console's is, under the policy every hosted page
@@ -13,15 +13,22 @@ import type { Browser, Page } from "playwright-core";
 // of it are the design's bridges and bmo-ui's player script, put together as the server puts them, and the
 // sound is answered at the address the server hands the page for it.
 
-function browserReady(): boolean {
+function browserReady(engine: BrowserType): boolean {
   try {
-    return existsSync(chromium.executablePath());
+    return existsSync(engine.executablePath());
   } catch {
     return false;
   }
 }
 
-const ready = browserReady();
+const ready = browserReady(chromium);
+// WebKit's build can stand on a machine that lacks the system libraries it starts with.
+const webkitRuns =
+  browserReady(webkit) &&
+  (await webkit.launch().then(
+    (started) => started.close().then(() => true),
+    () => false
+  ));
 
 const bridge = async (name: string): Promise<string> => (await Bun.file(new URL(`../../design/bridges/${name}.js`, import.meta.url)).text()).trimEnd();
 const POLICY = [`sandbox ${hosting.sandbox}`, ...hosting.policy].join("; ");
@@ -52,6 +59,8 @@ function tone(): Buffer {
   return bytes;
 }
 
+const sheet = async (): Promise<string> => (await Bun.file(new URL("../../design/bridges/sound.css", import.meta.url)).text()).trimEnd();
+
 const ORIGIN = "https://archive.test";
 const CONSOLE = `${ORIGIN}/console`;
 const PAGE_ADDRESS = `${ORIGIN}/api/artifact/documents/7/content`;
@@ -68,6 +77,7 @@ const SOUNDS = {
 const PRELUDE = [
   `<script data-archive-prelude>${await bridge("scheme")}("dark")</script>`,
   `<script data-archive-prelude defer src="../../player/bmo-audio-player.js"></script>`,
+  `<style data-archive-prelude>${await sheet()}</style>`,
   `<script data-archive-prelude>${await bridge("sound")}(${JSON.stringify(SOUNDS)})</script>`
 ].join("");
 
@@ -173,5 +183,176 @@ describe.skipIf(!ready)("a page's sounds and scheme", () => {
   test("answers the page's question about the scheme with the reader's, not the system's", async () => {
     expect(await inPage(() => (window as unknown as { askedDark: boolean }).askedDark)).toBe(true);
     expect(await inPage(() => matchMedia("(prefers-color-scheme: light)").matches)).toBe(false);
+  });
+});
+
+// A page of many sounds, each a screen's part apart, with a button that plays one far down as a page's own
+// script does, one in a section the page hides and one the page hides itself.
+const MANY = 40;
+const addressOfSound = (index: number): string => `${ORIGIN}/api/artifact/readings/token/attachments/${100 + index}`;
+const manySounds = {
+  ...SOUNDS,
+  files: Object.fromEntries(
+    Array.from({ length: MANY }, (_, index) => {
+      const address = `../../readings/token/attachments/${100 + index}`;
+
+      return [`s-${index}.ogg`, { play: address, download: `${address}?download=true` }];
+    })
+  )
+};
+const MANY_PRELUDE = [
+  `<script data-archive-prelude defer src="../../player/bmo-audio-player.js"></script>`,
+  `<style data-archive-prelude>${await sheet()}</style>`,
+  `<script data-archive-prelude>${await bridge("sound")}(${JSON.stringify(manySounds)})</script>`
+].join("");
+const MANY_PAGE = `<!doctype html>${MANY_PRELUDE}<html lang="en"><head><title>Listen</title></head><body>
+  <button id="far" type="button">Play the far one</button>
+  ${Array.from({ length: MANY }, (_, index) => `<div style="height:200px"><audio id="s${index}" src="attachment:s-${index}.ogg"></audio></div>`).join("")}
+  <audio id="own" src="attachment:s-0.ogg" hidden></audio>
+  <div id="folded" style="display:none"><audio id="inside" src="attachment:s-1.ogg"></audio></div>
+  <script>document.getElementById("far").addEventListener("click", () => document.getElementById("s30").play());</script>
+</body></html>`;
+
+interface Opened {
+  page: Page;
+  frame: Frame;
+  asked: string[];
+}
+
+// The page in the console's frame, under `policy`, with the player's script answered or left unloadable.
+async function open(browser: Browser, body: string, { player = true, policy = POLICY } = {}): Promise<Opened> {
+  const opened = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  const asked: string[] = [];
+
+  opened.on("request", (request) => asked.push(request.url()));
+  await opened.context().route(/^https?:/, (route) => {
+    const address = route.request().url().split("?")[0]!;
+
+    if (address === CONSOLE) return route.fulfill({ contentType: "text/html; charset=utf-8", body: FRAMING });
+    if (address === PAGE_ADDRESS) return route.fulfill({ contentType: "text/html; charset=utf-8", headers: { "content-security-policy": policy }, body });
+    if (address === PLAYER_ADDRESS && player) return route.fulfill({ contentType: "text/javascript", body: PLAYER });
+    if (address.includes("/attachments/")) return route.fulfill({ contentType: "audio/wav", headers: { "access-control-allow-origin": "*" }, body: tone() });
+
+    return route.abort();
+  });
+  await opened.goto(CONSOLE);
+  await opened.frameLocator("#page").locator("audio, bmo-audio-player").first().waitFor({ state: "attached" });
+
+  const frame = opened.frames().find((one) => one.url().startsWith(PAGE_ADDRESS))!;
+
+  await frame.waitForLoadState("load");
+
+  return { page: opened, frame, asked };
+}
+
+const heard = (frame: Frame, id: string) =>
+  frame.waitForFunction((one) => (document.getElementById(one)!.shadowRoot?.querySelector("audio")?.currentTime ?? 0) > 0.1, id);
+
+// Whether a player draws the sound's own waveform rather than a level row.
+const drawn = (frame: Frame, id: string) =>
+  frame.waitForFunction(
+    (one) => new Set([...(document.getElementById(one)!.shadowRoot?.querySelectorAll<HTMLElement>("[role=slider] > span") ?? [])].map((bar) => bar.style.height)).size > 3,
+    id
+  );
+
+describe.skipIf(!ready)("a page of many sounds", () => {
+  let chrome: Browser;
+  let many: Opened;
+
+  beforeAll(async () => {
+    chrome = await chromium.launch();
+    many = await open(chrome, MANY_PAGE);
+    await drawn(many.frame, "s0");
+  });
+
+  afterAll(async () => {
+    await chrome?.close();
+  });
+
+  const standing = () => many.frame.evaluate(() => [...document.querySelectorAll("bmo-audio-player")].map((one) => one.id));
+
+  test("stands only the players near the screen, the others holding a player's height and asking for nothing", async () => {
+    const stood = await standing();
+
+    expect(stood).toContain("s0");
+    expect(stood).not.toContain("s30");
+    expect(stood).not.toContain("own");
+    expect(stood).not.toContain("inside");
+    expect(stood.length).toBeLessThan(MANY / 2);
+    expect(many.asked).not.toContain(addressOfSound(30));
+    expect(many.asked).not.toContain(addressOfSound(MANY - 1));
+    expect(
+      await many.frame.evaluate(() => {
+        const waiting = getComputedStyle(document.getElementById("s30")!);
+
+        return [waiting.height, waiting.visibility, getComputedStyle(document.getElementById("own")!).display];
+      })
+    ).toEqual(["48px", "hidden", "none"]);
+  });
+
+  test("stands a player as it is scrolled near, and one in a section as the page shows it", async () => {
+    await many.frame.evaluate(() => document.getElementById("s20")!.scrollIntoView());
+    await drawn(many.frame, "s20");
+    await many.frame.evaluate(() => {
+      document.getElementById("folded")!.style.display = "block";
+      document.getElementById("folded")!.scrollIntoView();
+    });
+    await many.frame.waitForFunction(() => document.getElementById("inside")!.localName === "bmo-audio-player");
+  });
+
+  test("stands a far player and plays it when the page's script asks, and its element still pauses it", async () => {
+    const far = await open(chrome, MANY_PAGE);
+
+    await far.frame.evaluate(() => Object.assign(window, { held: document.getElementById("s30") }));
+    await far.page.frameLocator("#page").locator("#far").click();
+    await heard(far.frame, "s30");
+
+    expect(
+      await far.frame.evaluate(() => {
+        (window as unknown as { held: HTMLAudioElement }).held.pause();
+
+        return document.getElementById("s30")!.shadowRoot!.querySelector("audio")!.paused;
+      })
+    ).toBe(true);
+    await far.page.close();
+  });
+
+  test("leaves every element the browser's own at the handed address where the player cannot be loaded", async () => {
+    const bare = await open(chrome, MANY_PAGE.replace('<audio id="s2" ', '<audio id="s2" autoplay controls '), { player: false });
+
+    expect(
+      await bare.frame.evaluate(() =>
+        ["s2", "s30"].map((id) => {
+          const one = document.getElementById(id)!;
+
+          return [one.localName, one.getAttribute("src"), one.hasAttribute("controls"), one.hasAttribute("autoplay"), one.hasAttribute("data-archive-waiting")];
+        })
+      )
+    ).toEqual([
+      ["audio", "../../readings/token/attachments/102", true, true, false],
+      ["audio", "../../readings/token/attachments/130", false, false, false]
+    ]);
+    await bare.page.close();
+  });
+});
+
+describe.skipIf(!webkitRuns)("a page of many sounds in WebKit", () => {
+  let safari: Browser;
+
+  beforeAll(async () => {
+    safari = await webkit.launch();
+  });
+
+  afterAll(async () => {
+    await safari?.close();
+  });
+
+  // WebKit does not match `'self'` in a sandboxed page, so the policy names the public origin beside it.
+  test("draws a sound's waveform and plays a far one a press asks for", async () => {
+    const opened = await open(safari, MANY_PAGE, { policy: POLICY.replace("connect-src 'self'", `connect-src 'self' ${ORIGIN}`) });
+
+    await drawn(opened.frame, "s0");
+    await opened.page.frameLocator("#page").locator("#far").click();
+    await heard(opened.frame, "s30");
   });
 });

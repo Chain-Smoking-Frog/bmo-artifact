@@ -518,9 +518,11 @@ place.
   `<audio src="attachment:narration-ko.ogg"></audio>`, or a `source` inside the `audio` so written. An
   address over https is taken as it stands. What the page writes around the element — a band, a heading, a
   label for each language — stays as the page wrote it; the reader draws no band of its own over a page.
-  - **Each `audio` element is stood in its place as the design's player,** bmo-ui's audio player element,
-    `bmo-audio-player`, keeping every attribute the page gave the `audio` element but its address and those
-    only the browser's own player reads (`controls`, `preload`, `autoplay`, `crossorigin`), so a
+  - **Each `audio` element is stood in its place as the design's player** as that place comes near the
+    screen, or as the page's script asks it to `play()`. Until then it holds the player's height unseen, its
+    address taken off, so a page of many sounds asks for none it is not near. The player is bmo-ui's audio
+    player element, `bmo-audio-player`, keeping every attribute the page gave the `audio` element but its
+    address and those only the browser's own player reads (`controls`, `preload`, `autoplay`, `crossorigin`), so a
     `data-language` or a `class` the page selects it by still stands on it.
   - **The player answers `play()` and `pause()`** as the `audio` element did, so the page's own script moves
     it as before, found by any attribute but the element's name. One sound plays at a time across the page.
@@ -531,7 +533,7 @@ place.
   - **The address a sound plays from** is one the sandboxed page can load: on a share link, the share route
     of the attachment; on the console's own reading, a reading address (「Readings」). A name the document
     keeps no file under leaves the player saying it cannot be played.
-  - Each `audio` element's address is rewritten as the page is read, before the browser asks for it, so a
+  - Each `audio` element's address is taken off as the page is read, before the browser asks for it, so a
     kept file is only ever asked for at its loadable address; where the player's script cannot be loaded,
     the element stays the browser's own at that address.
 - **Reading it:** `bmo-artifact html-read <file>` gives a page's title and its words in order, a block to a
@@ -580,12 +582,13 @@ place.
   - What goes out is the file as kept, with only a few lines ahead of it: the sheet, the line answering its
     questions about the scheme, one that lets its copy buttons work in the sandbox, one that hands a pressed
     picture to its frame (「Pictures open whole」), one that opens a link the page opens in its own window
-    in a tab of its own, and, where the page writes an `audio` element, the player's script and the line
-    that stands each sound in it. A download is the file itself.
+    in a tab of its own, and, where the page writes an `audio` element, the player's script and the lines
+    that stand each sound in it. A download is the file itself.
   - **Sandbox:** it runs its own scripts, sandboxed, with an opaque origin of its own. It submits no form,
     loads what it is drawn with from inside itself or over https, opens no connection but to the address
-    it was served from, where only what answers any origin can be read — a sound's bytes for the player's
-    waveform — and reaches nothing of the screen it was opened from.
+    it was served from, which the policy names both as `'self'` and, where the settings give a public share
+    address, as that address's origin, and where only what answers any origin can be read — a sound's bytes
+    for the player's waveform — and reaches nothing of the screen it was opened from.
   - **Framing:** it may be framed by the screen that opened it, and by no other site.
   - **One sandbox for both.** The sandbox, the rest of the policy and the lines that go ahead of the page
     are kept in the design's files; the server sends the page under them, and the console bundle's frame
