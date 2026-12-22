@@ -26,7 +26,7 @@ pub fn cli(env: &[(&str, String)], args: &[&str], stdin: Option<&str>) -> Ran {
   // machine the suite runs on: a run that names none reaches no unit and opens no file of anybody else's.
   for (name, _) in std::env::vars().filter(|(name, _)| {
     name.starts_with("BMO_ARTIFACT_")
-      || name == "BMO_TURN_AGENT"
+      || name == "BMO_RUN_AGENT"
       || name == "BMO_TASK_LOCKED"
       || name == "BMO_AGENT_PLACE"
       || name == "BMO_OWNER_ACCOUNT"

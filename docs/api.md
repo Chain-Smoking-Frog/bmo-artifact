@@ -911,8 +911,8 @@ then a line for each file it attached, replaced or removed, naming the attachmen
 
 - **The turn a call runs in is read where the program records it, at each call.** Where the environment names an
   agent's place, `BMO_AGENT_PLACE`, the turn is the one that place's `run.json` records: the supervisor in its
-  `env.BMO_TURN_AGENT` and the job runner's marker in its `env.BMO_TASK_LOCKED`. A turn a person typed by hand, and a
-  place whose record does not read, are no turn. Where no place is named, the process's own `BMO_TURN_AGENT` and
+  `env.BMO_RUN_AGENT` and the job runner's marker in its `env.BMO_TASK_LOCKED`. A turn a person typed by hand, and a
+  place whose record does not read, are no turn. Where no place is named, the process's own `BMO_RUN_AGENT` and
   `BMO_TASK_LOCKED` are the turn. A turn that has ended is still the turn the program stands in: a call a background
   fork makes after it is made in it.
 

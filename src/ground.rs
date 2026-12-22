@@ -29,7 +29,7 @@ use crate::settings::Settings;
 const JOB_VARIABLE: &str = "BMO_TASK_LOCKED";
 
 /// The turn variable naming the supervisor the turn is, which the receiver answers a ground for.
-const AGENT_VARIABLE: &str = "BMO_TURN_AGENT";
+const AGENT_VARIABLE: &str = "BMO_RUN_AGENT";
 
 /// The variable naming the agent's place, whose `run.json` records the turn the program stands in.
 const PLACE_VARIABLE: &str = "BMO_AGENT_PLACE";

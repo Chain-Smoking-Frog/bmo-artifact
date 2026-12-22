@@ -65,7 +65,7 @@ async fn run_named(
     ("RECEIVER_TOKEN", "receiver-token".to_owned()),
   ];
 
-  env.extend(turn.map(|name| ("BMO_TURN_AGENT", name.to_owned())));
+  env.extend(turn.map(|name| ("BMO_RUN_AGENT", name.to_owned())));
   env.extend(owner.map(|(variable, owner)| (variable, owner.to_owned())));
 
   let args: Vec<String> = ["artifact", "doc"]
@@ -543,7 +543,7 @@ async fn a_supervisors_turn_is_read_from_its_place_and_files_by_its_name() {
 
   std::fs::write(
     place.path().join("run.json"),
-    json!({ "person": false, "endedAt": 1, "env": { "BMO_TURN_AGENT": "agent-a" } }).to_string(),
+    json!({ "person": false, "endedAt": 1, "env": { "BMO_RUN_AGENT": "agent-a" } }).to_string(),
   )
   .expect("the turn is recorded");
 
@@ -591,7 +591,7 @@ async fn a_supervisor_of_another_account_in_a_rooms_own_place_is_known_by_its_tu
   std::fs::create_dir_all(&place).expect("the place stands");
   std::fs::write(
     place.join("run.json"),
-    json!({ "person": false, "endedAt": 1, "env": { "BMO_TURN_AGENT": "agent-b" } }).to_string(),
+    json!({ "person": false, "endedAt": 1, "env": { "BMO_RUN_AGENT": "agent-b" } }).to_string(),
   )
   .expect("the turn is recorded");
 
@@ -655,7 +655,7 @@ async fn a_filing_with_no_filer_named_anywhere_is_refused_naming_where_one_is_na
 
   assert_eq!(ran.code, Some(1), "{}", ran.err);
 
-  for name in ["--by", "BMO_TURN_AGENT", "USER"] {
+  for name in ["--by", "BMO_RUN_AGENT", "USER"] {
     assert!(ran.err.contains(name), "{name} in {}", ran.err);
   }
 

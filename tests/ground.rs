@@ -598,7 +598,7 @@ const PAGE: &str =
 fn html_read_env(address: &str) -> Vec<(&'static str, String)> {
   vec![
     ("BMO_OWNER_ACCOUNT", ACCOUNT.to_owned()),
-    ("BMO_TURN_AGENT", "agent-a".to_owned()),
+    ("BMO_RUN_AGENT", "agent-a".to_owned()),
     ("RECEIVER_ADDRESS", address.to_owned()),
     ("RECEIVER_TOKEN", "a-token".to_owned()),
   ]
@@ -747,10 +747,10 @@ fn turn_in(place: &tempfile::TempDir, environment: &[(&str, &str)]) -> ground::T
 
 #[test]
 fn the_turn_is_read_from_the_places_record_before_the_environment() {
-  let place = place_with(r#"{"person":false,"env":{"BMO_TURN_AGENT":"bmo"}}"#);
+  let place = place_with(r#"{"person":false,"env":{"BMO_RUN_AGENT":"bmo"}}"#);
 
   assert_eq!(
-    turn_in(&place, &[("BMO_TURN_AGENT", "other"), ("BMO_TASK_LOCKED", "1")]),
+    turn_in(&place, &[("BMO_RUN_AGENT", "other"), ("BMO_TASK_LOCKED", "1")]),
     ground::Turn {
       agent: Some("bmo".to_owned()),
       held: false
@@ -770,11 +770,11 @@ fn the_turn_is_read_from_the_places_record_before_the_environment() {
 
 #[test]
 fn a_turn_a_person_typed_and_a_place_that_does_not_read_are_no_turn() {
-  let typed = place_with(r#"{"person":true,"env":{"BMO_TURN_AGENT":"bmo"}}"#);
+  let typed = place_with(r#"{"person":true,"env":{"BMO_RUN_AGENT":"bmo"}}"#);
   let broken = place_with("not json");
   let empty = tempfile::tempdir().expect("a place with no record");
-  let blank = place_with(r#"{"person":false,"env":{"BMO_TURN_AGENT":"  "}}"#);
-  let environment = [("BMO_TURN_AGENT", "other"), ("BMO_TASK_LOCKED", "1")];
+  let blank = place_with(r#"{"person":false,"env":{"BMO_RUN_AGENT":"  "}}"#);
+  let environment = [("BMO_RUN_AGENT", "other"), ("BMO_TASK_LOCKED", "1")];
 
   for place in [&typed, &broken, &empty, &blank] {
     assert_eq!(turn_in(place, &environment), ground::Turn::default());
@@ -783,7 +783,7 @@ fn a_turn_a_person_typed_and_a_place_that_does_not_read_are_no_turn() {
 
 #[test]
 fn the_process_variables_name_the_turn_where_no_place_is_named() {
-  let turn = ground::Turn::read(None, |name| (name == "BMO_TURN_AGENT").then(|| "agent-a".to_owned()));
+  let turn = ground::Turn::read(None, |name| (name == "BMO_RUN_AGENT").then(|| "agent-a".to_owned()));
 
   assert_eq!(
     turn,

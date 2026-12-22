@@ -32,7 +32,7 @@ impl Server {
       .env_remove("BMO_OWNER_ACCOUNT")
       .env_remove("BMO_OWNER_UNIT")
       .env_remove("BMO_AGENT_PLACE")
-      .env_remove("BMO_TURN_AGENT")
+      .env_remove("BMO_RUN_AGENT")
       .env_remove("BMO_TASK_LOCKED")
       .env_remove("RECEIVER_ADDRESS")
       .env_remove("RECEIVER_TOKEN")
@@ -356,7 +356,7 @@ async fn a_path_is_judged_for_the_turn_the_agents_place_records_at_each_call() {
       server.call(id, "artifact_publish", json!({ "title": "Notes", "path": path, "actorName": "tester" }))
     };
     let turn = |agent: &str| {
-      let record = json!({ "person": false, "endedAt": 1, "env": { "BMO_TURN_AGENT": agent } });
+      let record = json!({ "person": false, "endedAt": 1, "env": { "BMO_RUN_AGENT": agent } });
 
       std::fs::write(place_path.join("run.json"), record.to_string()).expect("the turn is recorded");
     };

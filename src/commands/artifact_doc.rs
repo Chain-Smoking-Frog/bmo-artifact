@@ -341,7 +341,7 @@ pub async fn artifact_doc(
     .or_else(|| std::env::var("USER").ok())
     .filter(|name| !name.is_empty())
     .ok_or_else(|| {
-      refused("no one files it: name --by <name>, or run it in a turn (BMO_TURN_AGENT) or as a user (USER)")
+      refused("no one files it: name --by <name>, or run it in a turn (BMO_RUN_AGENT) or as a user (USER)")
     })?;
   let published = client
     .publish(&DocumentInput {
