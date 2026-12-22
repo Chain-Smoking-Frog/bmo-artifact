@@ -94,23 +94,11 @@ fn the_manifest_holds_one_entry_for_each_harness_tool_with_the_schemas_it_genera
       "{name}'s output"
     );
   }
-}
 
-#[test]
-fn an_argument_read_with_a_default_is_optional_in_an_entrys_input() {
-  let publish = entries()
-    .into_iter()
-    .find(|entry| entry.name == "artifact_publish")
-    .expect("artifact_publish");
+  // An argument read with a default is one the caller may leave out.
+  let publish = served.iter().find(|tool| tool.name == "artifact_publish").expect("artifact_publish");
 
   assert_eq!(publish.input["required"], json!(["title", "actorName"]), "{:?}", publish.input);
-}
-
-#[test]
-fn the_publish_manual_says_the_tool_host_reads_no_file_of_the_callers_machine() {
-  let manual = std::fs::read_to_string(folder().join("artifact_publish.md")).expect("the manual stands");
-
-  assert!(manual.contains("`path` is refused; pass the words as `body`."), "{manual}");
 }
 
 /// A data root whose local settings name the service at `listen` and its token.

@@ -34,78 +34,51 @@ fn lines(lines: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn an_answer_prints_its_lines_and_succeeds() {
-  assert_eq!(
-    finished(Ok(lines(&["one", "two"]).into())),
-    Finished {
-      out: lines(&["one", "two"]),
-      err: None,
-      code: 0
-    }
-  );
-}
-
-#[test]
-fn an_answer_may_end_with_its_own_code() {
-  let answered = Answer {
-    lines: lines(&["found nothing"]),
-    code: 3,
-  };
-
-  assert_eq!(finished(Ok(answered)).code, 3);
-}
-
-#[test]
-fn a_refusal_goes_to_standard_error_and_fails() {
-  assert_eq!(
-    finished(Err(VerbError::Refused("no such document".to_owned()))),
-    Finished {
-      out: Vec::new(),
-      err: Some("no such document".to_owned()),
-      code: FAILURE
-    }
-  );
-}
-
-#[test]
-fn a_verb_ending_with_its_own_code_ends_with_it() {
-  let ended = VerbError::Ended {
-    code: 4,
-    said: "the archive is busy".to_owned(),
-  };
-
-  assert_eq!(
-    finished(Err(ended)),
-    Finished {
-      out: Vec::new(),
-      err: Some("the archive is busy".to_owned()),
-      code: 4
-    }
-  );
-}
-
-#[test]
-fn a_partial_answer_prints_what_it_did_and_fails() {
-  let partly = VerbError::Partly {
+fn each_way_a_verb_ends_prints_its_lines_or_its_refusal_and_exits_with_its_code() {
+  let partly = |refusal: &str| VerbError::Partly {
     lines: lines(&["saved 12"]),
-    refusal: "13 is missing".to_owned(),
+    refusal: refusal.to_owned(),
   };
+  let cases: [(Result<Answer, VerbError>, &[&str], Option<&str>, _); 6] = [
+    (Ok(lines(&["one", "two"]).into()), &["one", "two"], None, 0),
+    (
+      Ok(Answer {
+        lines: lines(&["found nothing"]),
+        code: 3,
+      }),
+      &["found nothing"],
+      None,
+      3,
+    ),
+    (
+      Err(VerbError::Refused("no such document".to_owned())),
+      &[],
+      Some("no such document"),
+      FAILURE,
+    ),
+    (
+      Err(VerbError::Ended {
+        code: 4,
+        said: "the archive is busy".to_owned(),
+      }),
+      &[],
+      Some("the archive is busy"),
+      4,
+    ),
+    (Err(partly("13 is missing")), &["saved 12"], Some("13 is missing"), FAILURE),
+    (Err(partly("")), &["saved 12"], None, FAILURE),
+  ];
 
-  assert_eq!(
-    finished(Err(partly)),
-    Finished {
-      out: lines(&["saved 12"]),
-      err: Some("13 is missing".to_owned()),
-      code: FAILURE
-    }
-  );
-
-  let quiet = VerbError::Partly {
-    lines: lines(&["saved 12"]),
-    refusal: String::new(),
-  };
-
-  assert_eq!(finished(Err(quiet)).err, None);
+  for (ending, out, err, code) in cases {
+    assert_eq!(
+      finished(ending),
+      Finished {
+        out: lines(out),
+        err: err.map(str::to_owned),
+        code
+      }
+    );
+  }
 }
 
 #[test]

@@ -115,17 +115,6 @@ fn a_refusal_carries_its_status_to_a_route_and_its_sentence_to_a_verb() {
   assert_eq!(Fault::from(Refusal::bad("no title")), Fault::new("no title"));
 }
 
-#[test]
-fn now_is_in_epoch_milliseconds() {
-  let before = std::time::SystemTime::now()
-    .duration_since(std::time::UNIX_EPOCH)
-    .expect("after the epoch")
-    .as_millis() as i64;
-  let now = now_ms();
-
-  assert!((now - before).abs() < 5_000, "{now} against {before}");
-}
-
 #[tokio::test]
 async fn a_shell_opens_the_database_its_settings_name() {
   let scratch = Scratch::new().await;

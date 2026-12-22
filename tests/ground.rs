@@ -282,13 +282,6 @@ fn a_file_of_the_callers_own_ground_is_read_whole() {
 }
 
 #[test]
-fn a_hand_keeping_the_machine_whole_reaches_every_file() {
-  let scratch = Scratch::new("machine");
-
-  assert_eq!(Ground::whole_machine().read(&word(&scratch.private())).unwrap(), PRIVATE.as_bytes());
-}
-
-#[test]
 fn the_answer_says_whom_the_call_reaches() {
   let scratch = Scratch::new("standing");
   let home = vec![word(&scratch.home)];

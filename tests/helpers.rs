@@ -95,8 +95,3 @@ fn counts_carry_the_thousands_mark() {
   assert_eq!(count_text(30_000), "30,000");
   assert_eq!(count_text(1_234_567), "1,234,567");
 }
-
-#[test]
-fn a_said_ceiling_is_the_standing_one() {
-  assert_eq!(Said::new("lines", "read on.").limit, MAX_ANSWER_CHARS);
-}

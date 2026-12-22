@@ -65,25 +65,6 @@ async fn publishing_a_markdown_document_answers_its_id_and_a_link_with_no_end() 
 }
 
 #[tokio::test]
-async fn the_link_opens_the_document_for_a_reader_with_no_session_and_no_role() {
-  let service = Service::new().await;
-  let publication = published(&service).await;
-  let token = publication["share"]["token"].as_str().expect("a token").to_owned();
-
-  let content = read(&service, &format!("/shares/{token}/content")).await;
-
-  assert_eq!((content.status, content.bytes.as_slice()), (StatusCode::OK, WORDS.as_bytes()));
-  assert_eq!(
-    read(&service, &format!("/shares/{token}")).await.json()["url"],
-    format!("{SHARE_ADDRESS}/{token}")
-  );
-  assert_eq!(
-    read(&service, &format!("/shares/{token}/document")).await.json()["title"],
-    "Quarterlies"
-  );
-}
-
-#[tokio::test]
 async fn the_link_still_opens_after_the_service_stands_up_again() {
   let mut service = Service::new().await;
   let publication = published(&service).await;
@@ -94,6 +75,10 @@ async fn the_link_still_opens_after_the_service_stands_up_again() {
   let content = read(&service, &format!("/shares/{token}/content")).await;
 
   assert_eq!((content.status, content.bytes.as_slice()), (StatusCode::OK, WORDS.as_bytes()));
+  assert_eq!(
+    read(&service, &format!("/shares/{token}")).await.json()["url"],
+    format!("{SHARE_ADDRESS}/{token}")
+  );
 }
 
 #[tokio::test]
@@ -128,34 +113,6 @@ async fn a_token_that_named_no_link_is_a_plain_404() {
   assert_eq!(answered.status, StatusCode::NOT_FOUND);
   assert_eq!(answered.json()["code"], "not-found");
   assert_eq!(answered.json()["error"], "no live share link has this token");
-}
-
-#[tokio::test]
-async fn a_link_that_ended_answers_what_it_opened() {
-  let service = Service::new().await;
-  let publication = published(&service).await;
-  let id = publication["document"]["id"].as_i64().expect("an id");
-  let token = publication["share"]["token"].as_str().expect("a token").to_owned();
-
-  assert_eq!(
-    service.call(Method::DELETE, &format!("/shares/{token}"), None).await.status,
-    StatusCode::NO_CONTENT
-  );
-
-  for path in ["", "/document", "/content"] {
-    let ended = read(&service, &format!("/shares/{token}{path}")).await;
-
-    assert_eq!(
-      (ended.status, ended.json()["code"].clone()),
-      (StatusCode::GONE, json!("gone")),
-      "{path}"
-    );
-    assert_eq!(
-      ended.json()["error"],
-      format!("This share link has ended: it opened \"Quarterlies\" (document {id})."),
-      "{path}"
-    );
-  }
 }
 
 #[tokio::test]

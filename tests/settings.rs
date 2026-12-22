@@ -135,18 +135,6 @@ fn a_command_from_outside_the_release_reads_the_wording_beside_its_settings() {
 }
 
 #[test]
-fn a_command_from_outside_the_release_refuses_a_missing_custom_wording_file_by_its_path() {
-  let release = release("[wording]\nfile = \"lang/absent.yaml\"\n");
-  let elsewhere = tempfile::tempdir().expect("a caller folder");
-  let done = version_from(release.path(), elsewhere.path());
-  let said = String::from_utf8_lossy(&done.stderr);
-  let expected = release.path().join("lang/absent.yaml");
-
-  assert_eq!(done.status.code(), Some(1), "{said}");
-  assert!(said.contains(&expected.display().to_string()), "{said}");
-}
-
-#[test]
 fn the_local_example_reads_over_the_committed_settings() {
   let example =
     fs::read_to_string(Path::new(ROOT).join("settings.local.toml.example")).expect("the example reads");

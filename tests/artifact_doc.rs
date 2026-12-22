@@ -405,11 +405,13 @@ async fn the_files_it_is_handed_are_attached_under_their_own_names_a_kept_name_i
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_picture_a_figure_block_marks_is_one_the_body_draws() {
+async fn a_picture_the_body_does_not_draw_is_refused_and_nothing_is_filed() {
   let service = Service::new().await;
   let address = service.listening().await;
   let root = tempfile::tempdir().expect("a folder");
+  let body = file(&root, "report.md", "# Report\n\nThe plan is attached: [plan.png](plan.png).\n");
   let plan = picture(&root, "plan.png");
+  let notes = file(&root, "notes.md", "Notes.\n");
   let figure = |x: &str| {
     format!(
       "# Report\n\n```figure\n{{\"image\": \"plan.png\", \"marks\": [{{\"x\": {x}, \"y\": 0.5, \"label\": \"door\"}}]}}\n```\n"
@@ -421,20 +423,6 @@ async fn a_picture_a_figure_block_marks_is_one_the_body_draws() {
 
   assert!(refused.err.contains("draws or links no file named plan.png"), "{}", refused.err);
 
-  let marked = file(&root, "marked.md", &figure("0.4"));
-  let taken = run(&address, &["--title", "A report", "--body", &marked, "--file", &plan]).await;
-
-  assert!(taken.ok, "{}", taken.err);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_picture_the_body_does_not_draw_is_refused_and_nothing_is_filed() {
-  let service = Service::new().await;
-  let address = service.listening().await;
-  let root = tempfile::tempdir().expect("a folder");
-  let body = file(&root, "report.md", "# Report\n\nThe plan is attached: [plan.png](plan.png).\n");
-  let plan = picture(&root, "plan.png");
-  let notes = file(&root, "notes.md", "Notes.\n");
   let undrawn =
     run(&address, &["--title", "A report", "--body", &body, "--file", &plan, "--file", &notes]).await;
 
@@ -459,6 +447,11 @@ async fn a_picture_the_body_does_not_draw_is_refused_and_nothing_is_filed() {
   let hosted = run(&address, &["--title", "A page", "--html", &page, "--file", &plan]).await;
 
   assert!(hosted.ok, "{}", hosted.err);
+
+  let marked = file(&root, "marked.md", &figure("0.4"));
+  let taken = run(&address, &["--title", "A report", "--body", &marked, "--file", &plan]).await;
+
+  assert!(taken.ok, "{}", taken.err);
 }
 
 #[tokio::test(flavor = "multi_thread")]
