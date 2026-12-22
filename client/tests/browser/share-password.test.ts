@@ -1,10 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 
 import words from "../../i18n/ko.json";
-import { CLOSING_MS, browserReady, standScreen } from "./screen";
+import { DRIVING_MS, NONE, RECORD_KIND, STANDING_MS, STEP_MS, browserReady, documentFixture, json } from "./fixtures";
+import { standScreen } from "./screen";
 
 import type { BrowserContext, Locator, Page, Route } from "playwright-core";
-import type { ArtifactAttachment, ArtifactDocument, ArtifactKind, ArtifactShare } from "../../shared/types";
+import type { ArtifactAttachment, ArtifactShare } from "../../shared/types";
 import type { Screen } from "./screen";
 
 // A share link with a password (`docs/artifact.md`, 「Where a person reads it」), driven in Chromium against a stand-in of the service: the share page asks for the password and reads nothing of the
@@ -14,34 +15,13 @@ import type { Screen } from "./screen";
 
 const ready = browserReady();
 
-// Bounds and never waits: the dev server builds the host on its first page.
-const STANDING_MS = 300_000;
-const STEP_MS = 40_000;
-const DRIVING_MS = 180_000;
-
 const WIDE = { viewport: { width: 1280, height: 900 } };
 
 const TOKEN = "Tok3nLocked";
 const PASS = "Pa55ForTok3n";
 const PASSWORD = "open sesame";
 
-const KIND: ArtifactKind = { name: "record", description: "A record", hosted: false, contentsDepth: 2, icon: "description-outline" };
-
-const DOCUMENT: ArtifactDocument = {
-  id: 9,
-  kind: "record",
-  title: "Guarded record",
-  scope: null,
-  actorName: "tester",
-  owner: null,
-  ownerUnit: null,
-  labels: {},
-  description: "What the guarded record holds",
-  attachmentCount: 1,
-  hasPicture: false,
-  createdAt: 1_790_000_000_000,
-  changedAt: 1_790_000_000_000
-};
+const DOCUMENT = documentFixture({ id: 9, title: "Guarded record", description: "What the guarded record holds", attachmentCount: 1 });
 
 const ATTACHMENT: ArtifactAttachment = {
   id: 5,
@@ -80,10 +60,7 @@ interface Standing {
 // `password-required` on its token; any other route is answered 404.
 async function standBehind(context: BrowserContext, standing: Standing): Promise<Behind> {
   const behind: Behind = { asked: [], set: [] };
-  const json = (route: Route, body: unknown, status = 200, headers: Record<string, string> = {}) =>
-    route.fulfill({ status, contentType: "application/json", headers, body: JSON.stringify(body) });
   const refused = (route: Route, status: number, code: string) => json(route, { code, message: code }, status);
-  const none = { items: [], more: false };
   let locked = standing.locked;
 
   await context.route("**/relay/artifact/**", async (route) => {
@@ -92,10 +69,10 @@ async function standBehind(context: BrowserContext, standing: Standing): Promise
 
     behind.asked.push(`${path}${url.search}`);
 
-    if (path === "/document-kinds" || path === "/label-values") return json(route, none);
-    if (path === "/shares") return json(route, standing.linked === false ? none : { items: [linkOf(locked)], more: false });
+    if (path === "/document-kinds" || path === "/label-values") return json(route, NONE);
+    if (path === "/shares") return json(route, standing.linked === false ? NONE : { items: [linkOf(locked)], more: false });
     if (path === `/documents/${DOCUMENT.id}`) return json(route, DOCUMENT);
-    if (path === `/documents/${DOCUMENT.id}/attachments` || path === `/documents/${DOCUMENT.id}/references`) return json(route, none);
+    if (path === `/documents/${DOCUMENT.id}/attachments` || path === `/documents/${DOCUMENT.id}/references`) return json(route, NONE);
     if (path === `/documents/${DOCUMENT.id}/content`) return route.fulfill({ status: 200, contentType: "text/markdown", body: "Body text." });
 
     if (path === `/shares/${TOKEN}/password` && route.request().method() === "PUT") {
@@ -125,10 +102,10 @@ async function standBehind(context: BrowserContext, standing: Standing): Promise
     const rest = read[2];
 
     if (rest === "/document") return json(route, DOCUMENT);
-    if (rest === "/kind") return json(route, KIND);
+    if (rest === "/kind") return json(route, RECORD_KIND);
     if (rest === "/content") return route.fulfill({ status: 200, contentType: "text/markdown", body: "# Guarded record\n\nThe guarded text.\n\nFiled with [its notes](notes.bin)." });
     if (rest === "/attachments") return json(route, { items: [ATTACHMENT], more: false });
-    if (rest === "/references") return json(route, none);
+    if (rest === "/references") return json(route, NONE);
     if (rest === "/events") return route.fulfill({ status: 200, contentType: "text/event-stream", body: "" });
 
     return route.fulfill({ status: 404, body: "" });
@@ -142,10 +119,6 @@ let screen: Screen;
 beforeAll(async () => {
   if (ready) screen = await standScreen();
 }, STANDING_MS);
-
-afterAll(async () => {
-  await screen?.close();
-}, CLOSING_MS);
 
 async function onScreen(standing: Standing, drive: (page: Page, behind: Behind) => Promise<void>, kept?: string): Promise<void> {
   const context = await screen.browser.newContext(WIDE);

@@ -1,20 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
+
+import { browserReady } from "./fixtures";
 
 import type { Browser, Page } from "playwright-core";
 
 // The heading passed, followed as a text scrolls (docs/artifact.md, "Where a person reads it"), in a real browser: the
 // module built as the bundle ships it, over a text that scrolls in a box of its own beside a box that holds no heading.
 // Skipped where the browser build is not on the machine.
-
-function browserReady(): boolean {
-  try {
-    return existsSync(chromium.executablePath());
-  } catch {
-    return false;
-  }
-}
 
 const ready = browserReady();
 const built = ready ? await Bun.build({ entrypoints: [new URL("../../app/domain/contents-follow.ts", import.meta.url).pathname], target: "browser" }) : null;

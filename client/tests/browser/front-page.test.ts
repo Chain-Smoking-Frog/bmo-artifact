@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import words from "../../i18n/ko.json";
-import { CLOSING_MS, browserReady, standScreen } from "./screen";
+import { CLOSING_MS } from "../run-end";
+import { PIXEL, browserReady, json } from "./fixtures";
+import { standScreen } from "./screen";
 
 import type { Browser, Page, Route } from "playwright-core";
 import type { Screen } from "./screen";
@@ -87,16 +89,6 @@ const SHARED = [18, 20];
 const reads: number[] = [];
 const visitors: string[] = [];
 
-// A cover picture: a one-colour square.
-const PICTURE = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==",
-  "base64"
-);
-
-function json(route: Route, body: unknown, status = 200): Promise<void> {
-  return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-}
-
 async function answer(route: Route): Promise<void> {
   const url = new URL(route.request().url());
   const method = route.request().method();
@@ -156,7 +148,7 @@ async function answer(route: Route): Promise<void> {
       // A square as wide as asked, as the service's copy of a card wider than the step is.
       return width > 0
         ? route.fulfill({ status: 200, contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${width}"><rect width="100%" height="100%" fill="#5a8"/></svg>` })
-        : route.fulfill({ status: 200, contentType: "image/png", body: PICTURE });
+        : route.fulfill({ status: 200, contentType: "image/png", body: PIXEL });
     }
     if (rest === "/content") return route.fulfill({ status: 200, contentType: "text/markdown", body: `# ${fixture.title}\n\nWords of it.` });
     if (rest === "/attachments" || rest === "/references") return json(route, { items: [], more: false });
@@ -251,7 +243,7 @@ describe.skipIf(!ready)("the front page in a browser", () => {
   }, 300_000);
 
   afterAll(async () => {
-    await screen?.close();
+    await page?.context().close();
   }, CLOSING_MS);
 
   describe("at a wide window", () => {

@@ -314,8 +314,9 @@ deployment links, enables and restarts it.
   playwright-core, and are skipped where the browser it pins is not on the machine. A test that drives the
   screens themselves stands them on the host under `client/tests/browser/host/`, the client's layer under a
   page shell of its own in a dashboard group, as a console stands a bundle's screens, served by Nuxt's dev server in
-  a process group of its own that the test takes down, loaded once before any test drives them so no test waits on
-  their first compile, and answers the service's routes from a stand-in in front of the page.
+  a process group of its own. A run stands one server and one browser, loaded once before any test drives them so no
+  test waits on their first compile, shares them among those files and takes them down after its last file; each test
+  answers the service's routes from a stand-in in front of its page.
 
 ## Dependency check
 

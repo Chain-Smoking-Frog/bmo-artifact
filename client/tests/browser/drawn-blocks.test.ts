@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 
-import { CLOSING_MS, browserReady, standScreen } from "./screen";
+import { DRIVING_MS, NONE, RECORD_KIND, STANDING_MS, STEP_MS, browserReady, documentFixture } from "./fixtures";
+import { standScreen } from "./screen";
 
 import type { BrowserContext } from "playwright-core";
-import type { ArtifactAttachment, ArtifactDocument, ArtifactKind } from "../../shared/types";
+import type { ArtifactAttachment } from "../../shared/types";
 import type { Screen } from "./screen";
 
 // What a reader at a phone's width sees of a document's drawn blocks (docs/artifact.md, "How a document is drawn"), in
@@ -14,30 +15,9 @@ import type { Screen } from "./screen";
 
 const ready = browserReady();
 
-// What a test may take at most, a bound and never a wait: the dev server builds the host on its first page.
-const STANDING_MS = 300_000;
-const STEP_MS = 60_000;
-const DRIVING_MS = 240_000;
-
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 
-const KIND: ArtifactKind = { name: "record", description: "A record", hosted: false, contentsDepth: 2, icon: "description-outline" };
-
-const DOCUMENT: ArtifactDocument = {
-  id: 43,
-  kind: "record",
-  title: "Armour report",
-  scope: null,
-  actorName: "tester",
-  owner: null,
-  ownerUnit: null,
-  labels: {},
-  description: "About the armour",
-  attachmentCount: 2,
-  hasPicture: true,
-  createdAt: 1_790_000_000_000,
-  changedAt: 1_790_000_000_000
-};
+const DOCUMENT = documentFixture({ id: 43, title: "Armour report", description: "About the armour", attachmentCount: 2, hasPicture: true });
 
 const picture = (width: number, height: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#8a9a6b"/></svg>`;
@@ -93,14 +73,13 @@ const BODY = [
 
 async function standBehind(context: BrowserContext): Promise<void> {
   const document = `/documents/${DOCUMENT.id}`;
-  const none = { items: [], more: false };
   const answers: Record<string, unknown> = {
-    "/document-kinds": { items: [KIND], more: false },
-    "/label-values": none,
-    "/shares": none,
+    "/document-kinds": { items: [RECORD_KIND], more: false },
+    "/label-values": NONE,
+    "/shares": NONE,
     [document]: DOCUMENT,
     [`${document}/attachments`]: { items: ATTACHMENTS, more: false },
-    [`${document}/references`]: none
+    [`${document}/references`]: NONE
   };
 
   await context.route("**/relay/artifact/**", (route) => {
@@ -121,10 +100,6 @@ let screen: Screen;
 beforeAll(async () => {
   if (ready) screen = await standScreen();
 }, STANDING_MS);
-
-afterAll(async () => {
-  await screen?.close();
-}, CLOSING_MS);
 
 describe.skipIf(!ready)("a document's chart and figure at a phone's width", () => {
   test(

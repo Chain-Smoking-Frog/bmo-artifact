@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 
 import words from "../../i18n/ko.json";
-import { CLOSING_MS, browserReady, standScreen } from "./screen";
+import { CLOSING_MS } from "../run-end";
+import { browserReady, json } from "./fixtures";
+import { standScreen } from "./screen";
 
 import type { Browser, Page, Route } from "playwright-core";
 import type { Screen } from "./screen";
@@ -15,7 +17,6 @@ import type { Screen } from "./screen";
 const ready = browserReady();
 const RELAY = "/relay/artifact";
 // The screens' words, in Korean as the host gives them.
-const WORDS = words;
 const CATEGORY_WORDS: Record<string, string> = words.artifact.category;
 const KIND_WORDS: Record<string, string> = words.artifact.kind;
 
@@ -49,10 +50,6 @@ function documentOf(id: number, title: string, category?: string) {
     createdAt: NOW - id,
     changedAt: NOW - id
   };
-}
-
-function json(route: Route, body: unknown, status = 200): Promise<void> {
-  return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 }
 
 async function answer(route: Route): Promise<void> {
@@ -102,7 +99,7 @@ describe.skipIf(!ready)("the list's category filter", () => {
   }, 300_000);
 
   afterAll(async () => {
-    await screen?.close();
+    await page?.context().close();
   }, CLOSING_MS);
 
   beforeEach(() => {

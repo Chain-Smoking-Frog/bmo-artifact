@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 
-import { CLOSING_MS, browserReady, standScreen } from "./screen";
+import { DRIVING_MS, NONE, PIXEL, RECORD_KIND, STANDING_MS, STEP_MS, browserReady, documentFixture, json } from "./fixtures";
+import { standScreen } from "./screen";
 
-import type { BrowserContext, Route } from "playwright-core";
-import type { ArtifactAttachment, ArtifactDocument, ArtifactKind } from "../../shared/types";
+import type { BrowserContext } from "playwright-core";
+import type { ArtifactAttachment } from "../../shared/types";
 import type { Screen } from "./screen";
 
 // A document's kept files drawn where its body links them (`docs/artifact.md`, "A file in the body"), and an
@@ -13,30 +14,10 @@ import type { Screen } from "./screen";
 
 const ready = browserReady();
 
-const STANDING_MS = 300_000;
-const STEP_MS = 40_000;
-const DRIVING_MS = 240_000;
-
 const PHONE = { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true };
 const TOKEN = "office-token";
 
-const KIND: ArtifactKind = { name: "record", description: "A record", hosted: false, contentsDepth: 2, icon: "description-outline" };
-
-const DOCUMENT: ArtifactDocument = {
-  id: 42,
-  kind: "record",
-  title: "Quarter plan",
-  scope: null,
-  actorName: "tester",
-  owner: null,
-  ownerUnit: null,
-  labels: {},
-  description: null,
-  attachmentCount: 3,
-  hasPicture: false,
-  createdAt: 1_790_000_000_000,
-  changedAt: 1_790_000_000_000
-};
+const DOCUMENT = documentFixture({ title: "Quarter plan", attachmentCount: 3 });
 
 const FILES: ArtifactAttachment[] = [
   { id: 7, documentId: 42, name: "A rather long quarter plan name for the narrow screen.docx", kind: "file", mediaType: "application/octet-stream", byteCount: 2_048, role: null, createdAt: 1_790_000_000_000 },
@@ -55,8 +36,6 @@ Its rooms are on [the floor plan](floor.png).
 The end.
 `;
 
-const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-
 // The engine's page as the stand-in answers it: it says its frame stands, and writes down the screen's answer.
 const ENGINE_PAGE = `<!doctype html><html><body><p>editor</p><script>
 window.addEventListener("message", (event) => {
@@ -69,20 +48,17 @@ parent.postMessage(JSON.stringify({ MessageId: "App_LoadingStatus", Values: { St
 const posted: { address: string; body: string }[] = [];
 
 async function standBehind(context: BrowserContext, origin: string): Promise<void> {
-  const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-  const none = { items: [], more: false };
-
   await context.route("**/relay/artifact/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^\/relay\/artifact/, "");
 
-    if (path === "/document-kinds") return json(route, { items: [KIND], more: false });
-    if (path === "/label-values" || path === "/shares") return json(route, none);
+    if (path === "/document-kinds") return json(route, { items: [RECORD_KIND], more: false });
+    if (path === "/label-values" || path === "/shares") return json(route, NONE);
     if (path === "/office/formats") return json(route, { edit: ["docx"], view: [] });
     if (path === `/documents/${DOCUMENT.id}`) return json(route, DOCUMENT);
     if (path === `/documents/${DOCUMENT.id}/content`) return route.fulfill({ status: 200, contentType: "text/markdown", body: BODY });
     if (path === `/documents/${DOCUMENT.id}/attachments`) return json(route, { items: FILES, more: false });
-    if (path === `/documents/${DOCUMENT.id}/references`) return json(route, none);
+    if (path === `/documents/${DOCUMENT.id}/references`) return json(route, NONE);
     if (path === `/documents/${DOCUMENT.id}/attachments/8`) return route.fulfill({ status: 200, contentType: "text/plain", body: "Said aloud.\n" });
     if (path === `/documents/${DOCUMENT.id}/attachments/9`) return route.fulfill({ status: 200, contentType: "image/png", body: PIXEL });
     if (path === `/documents/${DOCUMENT.id}/attachments/7/office` && request.method() === "POST") {
@@ -103,10 +79,6 @@ let screen: Screen;
 beforeAll(async () => {
   if (ready) screen = await standScreen();
 }, STANDING_MS);
-
-afterAll(async () => {
-  await screen?.close();
-}, CLOSING_MS);
 
 describe.skipIf(!ready)("an office file opened from its document", () => {
   test(

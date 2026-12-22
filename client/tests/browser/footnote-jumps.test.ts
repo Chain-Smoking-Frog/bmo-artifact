@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
+
+import { browserReady } from "./fixtures";
 
 import type { Browser, Page } from "playwright-core";
 
@@ -8,14 +9,6 @@ import type { Browser, Page } from "playwright-core";
 // real browser: the jumps module built as the bundle ships it, with bmo-ui's layers under it, over a text that scrolls
 // in a box of its own on a page at an address of its own, so the history it pushes onto is the browser's. Skipped
 // where the browser build is not on the machine.
-
-function browserReady(): boolean {
-  try {
-    return existsSync(chromium.executablePath());
-  } catch {
-    return false;
-  }
-}
 
 const ready = browserReady();
 const built = ready ? await Bun.build({ entrypoints: [new URL("../../app/domain/footnote-jumps.ts", import.meta.url).pathname], target: "browser" }) : null;

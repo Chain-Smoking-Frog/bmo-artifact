@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 
-import { CLOSING_MS, browserReady, standScreen } from "./screen";
+import { DRIVING_MS, NONE, PIXEL, RECORD_KIND, STANDING_MS, STEP_MS, browserReady, documentFixture, json } from "./fixtures";
+import { standScreen } from "./screen";
 
 import type { BrowserContext, Route } from "playwright-core";
-import type { ArtifactAttachment, ArtifactDocument, ArtifactKind } from "../../shared/types";
+import type { ArtifactAttachment } from "../../shared/types";
 import type { Screen } from "./screen";
 
 // What a reader with a document open sees when it is changed while it is read (docs/artifact.md, 「Where a person reads
@@ -15,37 +16,14 @@ import type { Screen } from "./screen";
 
 const ready = browserReady();
 
-// What a test may take at most, a bound and never a wait: the dev server builds the host on its first page.
-const STANDING_MS = 300_000;
-const STEP_MS = 40_000;
-const DRIVING_MS = 240_000;
-
 const PHONE = { viewport: { width: 390, height: 844 }, touch: true, isMobile: true };
 
-const KIND: ArtifactKind = { name: "record", description: "A record", hosted: false, contentsDepth: 2, icon: "description-outline" };
-
-const DOCUMENT: ArtifactDocument = {
-  id: 42,
-  kind: "record",
-  title: "Morning report",
-  scope: null,
-  actorName: "tester",
-  owner: null,
-  ownerUnit: null,
-  labels: {},
-  description: "About the morning report",
-  attachmentCount: 0,
-  hasPicture: false,
-  createdAt: 1_790_000_000_000,
-  changedAt: 1_790_000_000_000
-};
+const DOCUMENT = documentFixture({ description: "About the morning report" });
 
 const BEFORE = "First words.\n\nSecond words.\n\nThird words.";
 const AFTER = "First words.\n\nSecond words, changed.\n\nThird words.\n\nFourth words, new.";
 // The words an edit puts in to draw a picture, which is attached after them.
 const DRAWN = `${AFTER}\n\n![A chart](chart.png)`;
-
-const PICTURE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGOQ64nCihiGlgQAVz9BAZb7DCoAAAAASUVORK5CYII=", "base64");
 
 const CHART: ArtifactAttachment = {
   id: 5,
@@ -53,7 +31,7 @@ const CHART: ArtifactAttachment = {
   name: "chart.png",
   kind: "image",
   mediaType: "image/png",
-  byteCount: PICTURE.length,
+  byteCount: PIXEL.length,
   role: null,
   createdAt: 1_790_000_000_000
 };
@@ -70,21 +48,19 @@ interface Standing {
 // time it is opened with the next change once the test settles it, and a short retry so the browser opens it again
 // for the next.
 async function standBehind(context: BrowserContext, standing: Standing): Promise<void> {
-  const json = (route: Route, answer: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answer) });
-  const none = { items: [], more: false };
   let next = 0;
 
   await context.route("**/relay/artifact/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/relay\/artifact/, "");
     const document = `/documents/${DOCUMENT.id}`;
 
-    if (path === "/document-kinds") return json(route, { items: [KIND], more: false });
-    if (path === "/label-values" || path === "/shares") return json(route, none);
+    if (path === "/document-kinds") return json(route, { items: [RECORD_KIND], more: false });
+    if (path === "/label-values" || path === "/shares") return json(route, NONE);
     if (path === document) return json(route, DOCUMENT);
     if (path === `${document}/content`) return route.fulfill({ status: 200, contentType: "text/markdown", body: standing.body });
     if (path === `${document}/attachments`) return json(route, { items: standing.attachments, more: false });
-    if (path === `${document}/attachments/${CHART.id}`) return route.fulfill({ status: 200, contentType: "image/png", body: PICTURE });
-    if (path === `${document}/references`) return json(route, none);
+    if (path === `${document}/attachments/${CHART.id}`) return route.fulfill({ status: 200, contentType: "image/png", body: PIXEL });
+    if (path === `${document}/references`) return json(route, NONE);
     if (path === `${document}/reads`) return route.fulfill({ status: 204, body: "" });
 
     if (path === `${document}/events`) {
@@ -124,10 +100,6 @@ let screen: Screen;
 beforeAll(async () => {
   if (ready) screen = await standScreen();
 }, STANDING_MS);
-
-afterAll(async () => {
-  await screen?.close();
-}, CLOSING_MS);
 
 describe.skipIf(!ready)("a document changed while it is read", () => {
   test(
@@ -244,7 +216,6 @@ const TOKEN = "Tq3mZ8vLx1";
 // link's stream, which tells of each change once the test settles it; once `ended` the link answers as one that has
 // ended, its stream among its reads.
 async function standShareBehind(context: BrowserContext, standing: Standing & { ended: boolean }): Promise<void> {
-  const json = (route: Route, answer: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answer) });
   const gone = (route: Route) =>
     route.fulfill({ status: 410, contentType: "application/json", body: JSON.stringify({ code: "gone", error: "This share link has ended." }) });
   let next = 0;
@@ -256,7 +227,7 @@ async function standShareBehind(context: BrowserContext, standing: Standing & { 
     if (!path.startsWith(link)) return route.fulfill({ status: 404, body: "" });
     if (standing.ended) return gone(route);
     if (path === `${link}/document`) return json(route, DOCUMENT);
-    if (path === `${link}/kind`) return json(route, KIND);
+    if (path === `${link}/kind`) return json(route, RECORD_KIND);
     if (path === `${link}/content`) return route.fulfill({ status: 200, contentType: "text/markdown", body: standing.body });
     if (path === `${link}/attachments` || path === `${link}/references`) return json(route, { items: [], more: false });
 

@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 
-import { CLOSING_MS, browserReady, standScreen } from "./screen";
+import { CLOSING_MS } from "../run-end";
+import { browserReady, json } from "./fixtures";
+import { standScreen } from "./screen";
 
 import type { Browser, Page, Route } from "playwright-core";
 import type { Screen } from "./screen";
@@ -42,10 +44,6 @@ function documentOf(id: number) {
     createdAt: NOW - id,
     changedAt: NOW - id
   };
-}
-
-function json(route: Route, body: unknown, status = 200): Promise<void> {
-  return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 }
 
 async function answer(route: Route): Promise<void> {
@@ -111,7 +109,7 @@ describe.skipIf(!ready)("the list of documents read a page at a time", () => {
   }, 300_000);
 
   afterAll(async () => {
-    await screen?.close();
+    await page?.context().close();
   }, CLOSING_MS);
 
   beforeEach(() => {

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
+
+import { browserReady } from "./fixtures";
 
 import type { Browser } from "playwright-core";
 
@@ -9,14 +10,6 @@ import type { Browser } from "playwright-core";
 // draws says which it drew. The picture stands in a column as a markdown figure does, on a screen of density 1.25;
 // once it has loaded it is drawn from the first copy covering the pixels it stands on, keeps the width it stood at,
 // and opens whole in the viewer from its kept file. A picture the body draws from the web is left as it came.
-
-function browserReady(): boolean {
-  try {
-    return existsSync(chromium.executablePath());
-  } catch {
-    return false;
-  }
-}
 
 const ready = browserReady();
 const built = ready
@@ -82,11 +75,6 @@ describe.skipIf(!ready)("a kept picture the body draws small", () => {
       const seen = await page.evaluate(() => {
         const kept = document.getElementById("kept") as HTMLImageElement;
         const web = document.getElementById("web") as HTMLImageElement;
-        const canvas = document.createElement("canvas");
-
-        canvas.width = 1;
-        canvas.height = 1;
-
         return {
           drawnFrom: kept.currentSrc,
           width: kept.getBoundingClientRect().width,

@@ -1,10 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 
 import words from "../../i18n/ko.json";
-import { CLOSING_MS, browserReady, standScreen } from "./screen";
+import { DRIVING_MS, NONE, STANDING_MS, STEP_MS, browserReady, documentFixture, json } from "./fixtures";
+import { standScreen } from "./screen";
 
-import type { BrowserContext, Page, Route } from "playwright-core";
-import type { ArtifactAttachment, ArtifactDocument, ArtifactKind } from "../../shared/types";
+import type { BrowserContext, Page } from "playwright-core";
+import type { ArtifactAttachment, ArtifactKind } from "../../shared/types";
 import type { Screen } from "./screen";
 
 // The listen band of a markdown document a run filed with its narration (`docs/artifact.md`, "How a document is
@@ -15,30 +16,11 @@ import type { Screen } from "./screen";
 
 const ready = browserReady();
 
-// What a test may take at most, a bound and never a wait: the dev server builds the host on its first page.
-const STANDING_MS = 300_000;
-const STEP_MS = 40_000;
-const DRIVING_MS = 180_000;
-
 const WIDE = { width: 1280, height: 900 };
 
 const KINDS: ArtifactKind[] = [{ name: "research", description: "A research", hosted: false, contentsDepth: 2, icon: "description-outline" }];
 
-const NARRATED: ArtifactDocument = {
-  id: 4,
-  kind: "research",
-  title: "Narrated research",
-  scope: null,
-  actorName: "tester",
-  owner: null,
-  ownerUnit: null,
-  labels: { category: "report" },
-  description: "About narrated research",
-  attachmentCount: 2,
-  hasPicture: false,
-  createdAt: 1_790_000_000_000,
-  changedAt: 1_790_000_000_000
-};
+const NARRATED = documentFixture({ id: 4, kind: "research", title: "Narrated research", labels: { category: "report" }, description: "About narrated research", attachmentCount: 2 });
 
 function sound(id: number, name: string): ArtifactAttachment {
   return { id, documentId: NARRATED.id, name, kind: "audio", mediaType: "audio/ogg", role: "head", byteCount: 2048, createdAt: 1_790_000_000_000 };
@@ -49,18 +31,15 @@ const SOUNDS = [sound(11, "narration-ko.ogg"), sound(12, "narration-en.ogg")];
 // The stand-in behind the relay: the document, its kind, its body and its two narrations. Any other route is
 // answered 404, a sound's bytes among them, which leaves the players standing with nothing to play.
 async function standBehind(context: BrowserContext): Promise<void> {
-  const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-  const none = { items: [], more: false };
-
   await context.route("**/relay/artifact/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/relay\/artifact/, "");
 
     if (path === "/documents") return json(route, { items: [NARRATED], more: false });
     if (path === "/document-kinds") return json(route, { items: KINDS, more: false });
-    if (path === "/label-values" || path === "/shares") return json(route, none);
+    if (path === "/label-values" || path === "/shares") return json(route, NONE);
     if (path === `/documents/${NARRATED.id}`) return json(route, NARRATED);
     if (path === `/documents/${NARRATED.id}/attachments`) return json(route, { items: SOUNDS, more: false });
-    if (path === `/documents/${NARRATED.id}/references`) return json(route, none);
+    if (path === `/documents/${NARRATED.id}/references`) return json(route, NONE);
     if (path === `/documents/${NARRATED.id}/content`) {
       return route.fulfill({ status: 200, contentType: "text/markdown", body: "# Narrated research\n\nThe body opens here." });
     }
@@ -74,10 +53,6 @@ let screen: Screen;
 beforeAll(async () => {
   if (ready) screen = await standScreen();
 }, STANDING_MS);
-
-afterAll(async () => {
-  await screen?.close();
-}, CLOSING_MS);
 
 async function onScreen(drive: (page: Page) => Promise<void>): Promise<void> {
   const context = await screen.browser.newContext({ viewport: WIDE });

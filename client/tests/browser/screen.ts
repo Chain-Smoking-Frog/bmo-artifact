@@ -1,36 +1,25 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import { get } from "node:http";
 import { createServer } from "node:net";
 
 import { chromium } from "playwright-core";
 
+import { atRunEnd } from "../run-end";
+
 import type { Browser } from "playwright-core";
 
 // The document screens standing on their own for a browser test: the client's layer served by Nuxt's dev server
 // from the host under `host/` on a free loopback port, and a headless Chromium to drive it. The dev server runs in
-// a process group of its own, so taking it down takes every process it started with it.
+// a process group of its own, so taking it down takes every process it started with it. A run stands one of each,
+// every file sharing them and closing only its own context.
 
 export interface Screen {
   origin: string;
   browser: Browser;
-  close: () => Promise<void>;
-}
-
-/** Whether the browser this version of playwright pins is on the machine; a test that needs it is skipped where it is not. */
-export function browserReady(): boolean {
-  try {
-    return existsSync(chromium.executablePath());
-  } catch {
-    return false;
-  }
 }
 
 // How long the dev server may take to answer, which it builds the host for on the first ask.
 const READY_MS = 180_000;
-
-/** What a hook taking a screen or a browser down may take at most, a bound and never a wait: a loaded machine closes slowly. */
-export const CLOSING_MS = 60_000;
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -86,7 +75,19 @@ async function warm(browser: Browser, origin: string): Promise<void> {
   }
 }
 
-export async function standScreen(): Promise<Screen> {
+let standing: Promise<Screen> | null = null;
+
+/** The run's one screen and browser, stood on the first ask; a failed standing is stood again on the next. */
+export function standScreen(): Promise<Screen> {
+  standing ??= raise().catch((failure: unknown) => {
+    standing = null;
+    throw failure;
+  });
+
+  return standing;
+}
+
+async function raise(): Promise<Screen> {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   const server = spawn("bun", ["x", "nuxi", "dev", "--port", String(port), "--host", "127.0.0.1"], {
@@ -115,26 +116,17 @@ export async function standScreen(): Promise<Screen> {
     await ended;
   };
 
+  atRunEnd(stop);
+
   try {
     await ready(origin, () => exited);
 
     const browser = await chromium.launch();
 
-    try {
-      await warm(browser, origin);
-    } catch (failure) {
-      await browser.close();
-      throw failure;
-    }
+    atRunEnd(() => browser.close());
+    await warm(browser, origin);
 
-    return {
-      origin,
-      browser,
-      close: async () => {
-        await browser.close();
-        await stop();
-      }
-    };
+    return { origin, browser };
   } catch (failure) {
     await stop();
     throw new Error(`${(failure as Error).message}\nThe dev server said:\n${said}`);

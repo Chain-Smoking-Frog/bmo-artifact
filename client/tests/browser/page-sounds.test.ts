@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
 import { chromium, webkit } from "playwright-core";
 
 import hosting from "../../design/hosted-page.json";
 import { HOSTED_PAGE_SANDBOX } from "../../shared/config";
+import { browserReady } from "./fixtures";
 
-import type { Browser, BrowserType, Frame, Page } from "playwright-core";
+import type { Browser, Frame, Page } from "playwright-core";
 
 // A page's sounds and its questions about the scheme (`docs/artifact.md`, "An HTML page"), checked in a real
 // browser where the page stands in a frame sandboxed as the console's is, under the policy every hosted page
@@ -13,15 +13,7 @@ import type { Browser, BrowserType, Frame, Page } from "playwright-core";
 // of it are the design's bridges and bmo-ui's player script, put together as the server puts them, and the
 // sound is answered at the address the server hands the page for it.
 
-function browserReady(engine: BrowserType): boolean {
-  try {
-    return existsSync(engine.executablePath());
-  } catch {
-    return false;
-  }
-}
-
-const ready = browserReady(chromium);
+const ready = browserReady();
 // WebKit's build can stand on a machine that lacks the system libraries it starts with.
 const webkitRuns =
   browserReady(webkit) &&

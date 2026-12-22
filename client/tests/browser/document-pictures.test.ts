@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 import design from "../../design/document.json";
 import hosting from "../../design/hosted-page.json";
 import { HOSTED_PAGE_SANDBOX } from "../../shared/config";
+import { browserReady } from "./fixtures";
 
 import type { Browser, Page } from "playwright-core";
 
@@ -12,16 +12,6 @@ import type { Browser, Page } from "playwright-core";
 // and a markdown document's through the console reading its own body: both by one rule, checked here
 // in a real browser where the page stands in a frame sandboxed as the console's is. The bridges and
 // the policy are the design files the server reads, put together as the server puts them.
-
-// Whether the browser this version of playwright pins is on the machine. Everything here is skipped
-// where it is not.
-function browserReady(): boolean {
-  try {
-    return existsSync(chromium.executablePath());
-  } catch {
-    return false;
-  }
-}
 
 const ready = browserReady();
 const built = ready ? await Bun.build({ entrypoints: [new URL("../../app/domain/document-pictures.ts", import.meta.url).pathname], target: "browser" }) : null;

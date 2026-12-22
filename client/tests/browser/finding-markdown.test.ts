@@ -1,20 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
+
+import { browserReady } from "./fixtures";
 
 import type { Browser, Page } from "playwright-core";
 
 // What the finding reading lets reach a page. The cleaning is DOMPurify's, which needs a real
 // document, so it is checked in a real browser with the reading built as the bundle ships it —
 // skipped where the browser build is not on the machine.
-
-function browserReady(): boolean {
-  try {
-    return existsSync(chromium.executablePath());
-  } catch {
-    return false;
-  }
-}
 
 const ready = browserReady();
 const built = ready ? await Bun.build({ entrypoints: [new URL("../../app/domain/finding-markdown.ts", import.meta.url).pathname], target: "browser" }) : null;
