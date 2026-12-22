@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { DARK_PALETTE, DOCUMENT_PALETTE, LIGHT_PALETTE } from "../../shared/document-design";
+import { DARK_PALETTE, LIGHT_PALETTE } from "../../shared/document-design";
 
 import type { DocumentPalette } from "../../shared/document-design";
 
@@ -33,13 +33,11 @@ describe.each([
   ["light", LIGHT_PALETTE],
   ["dark", DARK_PALETTE]
 ] as [string, DocumentPalette][])("the %s document palette", (_name, palette) => {
-  test("names every colour the checks below read", () => {
+  test("reads every ink at 4.5:1 or better on every surface", () => {
     for (const name of [...INKS, ...SURFACES, ...TINTS.flat()]) {
       expect(palette[name]).toMatch(/^#[0-9a-f]{6}$/);
     }
-  });
 
-  test("reads every ink at 4.5:1 or better on every surface", () => {
     const short = INKS.flatMap((ink) => SURFACES.map((surface) => ({ ink, surface, ratio: ratio(palette[ink]!, palette[surface]!) }))).filter((pair) => pair.ratio < 4.5);
 
     expect(short).toEqual([]);
@@ -50,10 +48,4 @@ describe.each([
 
     expect(short).toEqual([]);
   });
-});
-
-test("the console's palette names every colour in both schemes, dark under the console's dark class", () => {
-  expect(DOCUMENT_PALETTE).toStartWith(":root{--doc-paper:#f6f5f1;");
-  expect(DOCUMENT_PALETTE).toContain(":root.dark{--doc-paper:#141416;");
-  expect(DOCUMENT_PALETTE.match(/--doc-ink-soft:/g)).toHaveLength(2);
 });

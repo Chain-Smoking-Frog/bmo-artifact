@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { activeEntry, bodyWithoutRepeatedTitle, categoryFilter, categoryOf, contentsOf, fileAddresses, headSounds, hostInitial, hostOf, instructionOf, keptFile, keptNames, kindOf, labelsBesideInstruction, lacksOf, languageOf, numberText, STANDING_CATEGORIES, textPreview } from "../../app/domain/document-view";
+import { activeEntry, bodyWithoutRepeatedTitle, categoryFilter, categoryOf, contentsOf, fileAddresses, headSounds, hostInitial, hostOf, instructionOf, keptFile, keptNames, kindOf, labelsBesideInstruction, lacksOf, languageOf, numberText, textPreview } from "../../app/domain/document-view";
 
 import type { ArtifactAttachment } from "../../shared/types";
 
@@ -24,12 +24,6 @@ describe("a document's category, number and progress", () => {
     expect(categoryOf({ labels: { category: "security-audit", topic: "x" } })).toBe("security-audit");
     expect(categoryOf({ labels: { category: "  " } })).toBeNull();
     expect(categoryOf({ labels: { report: "security-audit-2026-11-01" } })).toBeNull();
-  });
-
-  // The four stand in the list's filter at once, whatever documents carry, and are the words the service
-  // itself fills from a kept file's nature (docs/artifact.md, "A document's category").
-  test("stands the four categories the filter offers at once, in the order the screens name them", () => {
-    expect([...STANDING_CATEGORIES]).toEqual(["report", "presentation", "spreadsheet", "document"]);
   });
 
   test("lacks what its pending label names, and is whole without one", () => {

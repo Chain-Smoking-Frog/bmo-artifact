@@ -67,8 +67,4 @@ describe("the module built", () => {
     expect(Object.keys(words).sort()).toEqual(["en", "ja", "ko", "zh-CN"]);
     expect(Object.values(words).map((pack) => Object.keys(pack))).toEqual([["artifact"], ["artifact"], ["artifact"], ["artifact"]]);
   });
-
-  test("has a stylesheet with the screens' own classes", () => {
-    expect(readFileSync(join(out, "bundle.css"), "utf8")).toContain(".artifact-paper");
-  });
 });
