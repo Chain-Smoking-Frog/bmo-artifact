@@ -207,6 +207,8 @@ const MANY_PRELUDE = [
 ].join("");
 const MANY_PAGE = `<!doctype html>${MANY_PRELUDE}<html lang="en"><head><title>Listen</title></head><body>
   <button id="far" type="button">Play the far one</button>
+  <audio id="two"><source src="attachment:s-2.ogg"></audio>
+  <script>document.getElementById("two").append(Object.assign(document.createElement("source"), { src: "attachment:s-3.ogg" }));</script>
   ${Array.from({ length: MANY }, (_, index) => `<div style="height:200px"><audio id="s${index}" src="attachment:s-${index}.ogg"></audio></div>`).join("")}
   <audio id="own" src="attachment:s-0.ogg" hidden></audio>
   <div id="folded" style="display:none"><audio id="inside" src="attachment:s-1.ogg"></audio></div>
@@ -288,6 +290,10 @@ describe.skipIf(!ready)("a page of many sounds", () => {
         return [waiting.height, waiting.visibility, getComputedStyle(document.getElementById("own")!).display];
       })
     ).toEqual(["48px", "hidden", "none"]);
+  });
+
+  test("keeps the first source's address when another is written after it was taken off", async () => {
+    expect(await many.frame.evaluate(() => document.getElementById("two")!.getAttribute("src"))).toBe("../../readings/token/attachments/102");
   });
 
   test("stands a player as it is scrolled near, and one in a section as the page shows it", async () => {

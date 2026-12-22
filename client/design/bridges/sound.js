@@ -32,7 +32,10 @@
       audio.controls = true;
     }
 
-    held.sound = found(addressOf(audio)) ?? held.sound;
+    const own = audio.getAttribute("src");
+
+    // A source parsed after the first was taken off never takes its place.
+    held.sound = own !== null ? found(own) : (held.sound ?? found(addressOf(audio)));
     held.autoplay ||= audio.hasAttribute("autoplay");
     audio.removeAttribute("autoplay");
 
