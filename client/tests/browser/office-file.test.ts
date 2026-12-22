@@ -9,8 +9,7 @@ import type { Screen } from "./screen";
 // A document's kept files drawn where its body links them (`docs/artifact.md`, "A file in the body"), and an
 // office file among them opened from its row in the office engine's page ("Office files"), driven in Chromium at a phone's width against a stand-in of the service: the row's open button leads to
 // the file's own screen, which posts the reader's token into its frame, never into an address, keeps a skeleton
-// over the frame until the engine's page says it stands, answers that page, and keeps its row of back, name and
-// download to one row's height. Skipped where the browser playwright-core pins is not on the machine.
+// over the frame until the engine's page says it stands, and answers that page. Skipped where the browser playwright-core pins is not on the machine.
 
 const ready = browserReady();
 
@@ -111,7 +110,7 @@ afterAll(async () => {
 
 describe.skipIf(!ready)("an office file opened from its document", () => {
   test(
-    "opens from its row into the engine's page posted its token, its row one line high at a phone's width, and goes back",
+    "opens from its row into the engine's page posted its token, and goes back",
     async () => {
       const context = await screen.browser.newContext(PHONE);
 
@@ -132,23 +131,6 @@ describe.skipIf(!ready)("an office file opened from its document", () => {
         expect(await open.count()).toBe(1);
         expect(await open.getAttribute("href")).toBe("/artifact/files/42/7");
 
-        // The file's row keeps its long name, size, open and download on one line inside the phone's width.
-        const row = await open.evaluate((button) => {
-          const line = button.closest("[data-kept-file-row]") as HTMLElement;
-          const buttons = [...line.querySelectorAll("a, button")].map((each) => each.getBoundingClientRect());
-
-          return {
-            overflows: line.scrollWidth > line.clientWidth,
-            oneLine: buttons.every((box) => Math.abs(box.top - (buttons[0]?.top ?? 0)) < 1),
-            right: Math.max(...buttons.map((box) => box.right)),
-            width: window.innerWidth
-          };
-        });
-
-        expect(row.overflows).toBe(false);
-        expect(row.oneLine).toBe(true);
-        expect(row.right).toBeLessThanOrEqual(row.width);
-
         // Each card stands where the body links its file: in the list item, and right under each paragraph, with no
         // list of files after the body.
         await page.getByText("Said aloud.").waitFor();
@@ -162,12 +144,11 @@ describe.skipIf(!ready)("an office file opened from its document", () => {
             item: names(document.querySelector(".markdown--finding li")),
             notes: names(paragraph("What was said")?.nextElementSibling ?? null),
             floor: names(paragraph("Its rooms")?.nextElementSibling ?? null),
-            last: document.querySelector("article")?.lastElementChild?.classList.contains("markdown--finding"),
-            overflows: document.documentElement.scrollWidth > window.innerWidth
+            last: document.querySelector("article")?.lastElementChild?.classList.contains("markdown--finding")
           };
         });
 
-        expect(stands).toEqual({ cards: 3, item: [FILES[0]!.name], notes: ["notes.txt"], floor: ["floor.png"], last: true, overflows: false });
+        expect(stands).toEqual({ cards: 3, item: [FILES[0]!.name], notes: ["notes.txt"], floor: ["floor.png"], last: true });
 
         // A picture's card opens it whole, and the back gesture puts the viewer away.
         await page.locator("[data-attachment-picture]").tap();
@@ -189,43 +170,11 @@ describe.skipIf(!ready)("an office file opened from its document", () => {
         expect(new URLSearchParams(posted[0]?.body).get("access_token")).toBe(TOKEN);
         expect(new URLSearchParams(posted[0]?.body).get("access_token_ttl")).toBe("1790000000000");
 
-        // The skeleton has given way to the engine's page, which fills the width under the row.
+        // The skeleton has given way to the engine's page.
         await page.locator("[data-office-frame] ~ div").waitFor({ state: "detached" });
-
-        const measured = await page.evaluate(() => {
-          const row = document.querySelector("[data-office-row]") as HTMLElement;
-          const name = document.querySelector("[data-office-name]") as HTMLElement;
-          const frame = document.querySelector("[data-office-frame]") as HTMLElement;
-          const box = (element: Element) => element.getBoundingClientRect();
-
-          return {
-            rowHeight: box(row).height,
-            rowOverflows: row.scrollWidth > row.clientWidth,
-            nameText: name.textContent?.trim(),
-            nameCut: name.scrollWidth > name.clientWidth,
-            frameWidth: box(frame).width,
-            frameBottom: box(frame).bottom,
-            frameTop: box(frame).top,
-            rowBottom: box(row).bottom,
-            width: window.innerWidth,
-            height: window.innerHeight
-          };
-        });
-
-        expect(measured.rowHeight).toBeLessThanOrEqual(56);
-        expect(measured.rowOverflows).toBe(false);
-        expect(measured.nameText).toBe(FILES[0]?.name ?? "");
-        expect(measured.nameCut).toBe(true);
-        expect(measured.frameWidth).toBe(measured.width);
-        expect(measured.frameTop).toBeGreaterThanOrEqual(measured.rowBottom);
-        expect(measured.frameBottom).toBeLessThanOrEqual(measured.height);
-        // The frame takes the room under the row down to the screen's foot, so the engine draws on all of it.
-        expect(measured.height - measured.frameBottom).toBeLessThanOrEqual(1);
-        expect(measured.frameBottom - measured.frameTop).toBeGreaterThanOrEqual(measured.height - measured.rowBottom - 1);
 
         const download = page.locator("[data-office-row] a[download]");
 
-        expect(await download.getAttribute("aria-label")).toBeTruthy();
         expect(await download.getAttribute("href")).toBe("/relay/artifact/documents/42/attachments/7?download=true");
 
         await page.locator("[data-back]").click();

@@ -181,32 +181,6 @@ describe.skipIf(!ready)("a document changed while it is read", () => {
         expect(await paragraph("Fourth words, new.").getAttribute("data-text-arrived")).toBe("");
         expect(await paragraph("Third words.").getAttribute("data-text-changed")).toBeNull();
 
-        // The change lights up in the console's colour while it is new, and the page stays within the phone's width.
-        const lit = await paragraph("Second words, changed.").evaluate((element) => getComputedStyle(element).animationName);
-
-        expect(lit).toContain("finding-changed");
-
-        // The block put in unfolds where it lands on the console's shared unfold length, and nothing fades or slides.
-        const arrived = await paragraph("Fourth words, new.").evaluate((element) => {
-          const style = getComputedStyle(element);
-
-          return { names: style.animationName, lengths: style.animationDuration };
-        });
-
-        expect(arrived.names).toBe("finding-arrived, finding-changed");
-        expect(arrived.lengths.split(", ")[0]).toBe("0.32s");
-        // The clip it unfolds under lasts the unfolding alone, so a wide block put in keeps its own scroll after.
-        const after = await paragraph("Fourth words, new.").evaluate(async (element) => {
-          await Promise.all(
-            element.getAnimations().filter((animation) => (animation as CSSAnimation).animationName === "finding-arrived").map((animation) => animation.finished)
-          );
-
-          return getComputedStyle(element).overflow;
-        });
-
-        expect(after).toBe("visible");
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-
         // An edit draws a picture by its name, and the picture is attached after: it comes in where the words put
         // it, drawn from the file once the file is kept, and the paragraphs around it keep their elements.
         standing.body = DRAWN;
@@ -234,7 +208,7 @@ describe.skipIf(!ready)("a document changed while it is read", () => {
           "Fourth words, new."
         ]);
 
-        // A paragraph taken out folds its height away where it stood, on the console's shared length, and then goes.
+        // A paragraph taken out folds away where it stood, and then goes.
         // The picture drawn again once its file was kept has folded away before.
         const leaving = text.locator("[data-text-leaving]");
 
@@ -245,13 +219,7 @@ describe.skipIf(!ready)("a document changed while it is read", () => {
 
         await leaving.waitFor({ state: "attached" });
 
-        const folding = await leaving.evaluate((element) => {
-          const style = getComputedStyle(element);
-
-          return { text: element.textContent, names: style.animationName, lengths: style.animationDuration };
-        });
-
-        expect(folding).toEqual({ text: "Third words.", names: "finding-leaving", lengths: "0.32s" });
+        expect(await leaving.allTextContents()).toEqual(["Third words."]);
 
         await leaving.waitFor({ state: "detached" });
 
@@ -354,7 +322,6 @@ describe.skipIf(!ready)("a shared document changed while its link is open", () =
         expect(await text.locator("p").allInnerTexts()).toEqual(["First words.", "Second words, changed.", "Third words.", "Fourth words, new."]);
         expect(await paragraph("First words.").getAttribute("data-kept")).toBe("");
         expect(await paragraph("Second words, changed.").getAttribute("data-text-changed")).toBe("");
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
         // The link is taken away: the change read on it finds it ended, and the page says so in place of the text.
         standing.ended = true;

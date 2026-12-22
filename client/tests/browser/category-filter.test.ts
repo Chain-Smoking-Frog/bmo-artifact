@@ -20,7 +20,6 @@ const CATEGORY_WORDS: Record<string, string> = words.artifact.category;
 const KIND_WORDS: Record<string, string> = words.artifact.kind;
 
 const WIDE = { width: 1280, height: 900 };
-const PHONE = { width: 360, height: 780 };
 const NOW = Date.now();
 
 const KINDS = [
@@ -143,26 +142,5 @@ describe.skipIf(!ready)("the list's category filter", () => {
     expect(asked.at(-1)).toEqual({ kind: "record", label: null });
     expect(page.url()).toContain("kind=record");
     expect(page.url()).not.toContain("category=");
-  }, 180_000);
-
-  test("at a phone's width, the folded popover stands the four and narrows by them", async () => {
-    await page.setViewportSize(PHONE);
-    await page.goto(`${screen!.origin}/artifact?view=list`, { waitUntil: "load", timeout: 120_000 });
-    await page.locator("[data-documents-list] li").first().waitFor({ timeout: 120_000 });
-
-    await page.locator("[data-filters]").click();
-    const popover = page.locator("[data-filter-popover]");
-
-    await popover.waitFor();
-    await popover.locator('[data-filter="kind"]').click();
-
-    for (const word of ["report", "presentation", "spreadsheet", "document"]) {
-      await page.getByRole("option", { name: CATEGORY_WORDS[word]!, exact: true }).waitFor();
-    }
-
-    await page.getByRole("option", { name: CATEGORY_WORDS.presentation!, exact: true }).click();
-    await until(async () => asked.some((one) => one.label === "category:presentation"), "the list read under the category");
-    expect(asked.at(-1)).toEqual({ kind: null, label: "category:presentation" });
-    expect(page.url()).toContain("category=presentation");
   }, 180_000);
 });

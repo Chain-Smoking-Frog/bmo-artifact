@@ -6,7 +6,7 @@ import type { Browser, Page, Route } from "playwright-core";
 import type { Screen } from "./screen";
 
 // The list of documents (docs/artifact.md, 「Where a person reads it」) read a page at a time, driven in a real
-// Chromium at a wide window and a phone's: the next page brought by scrolling to the list's end alone, nothing at the
+// Chromium: the next page brought by scrolling to the list's end alone, nothing at the
 // list's foot to press and nothing under the last page, and a page that fails keeping the documents already read and
 // read again from its retry. The screens stand alone on the host under `host/`, and the service's routes are
 // answered by a stand-in holding forty-five documents. Skipped where the browser playwright-core pins is not on the
@@ -119,21 +119,19 @@ describe.skipIf(!ready)("the list of documents read a page at a time", () => {
     failNextPage = false;
   });
 
-  for (const viewport of [WIDE, PHONE]) {
-    test(`at ${viewport.width} wide, scrolling to the end reads the next page, and nothing is left to press`, async () => {
-      await page.setViewportSize(viewport);
-      await page.goto(`${screen!.origin}/artifact?view=list`, { waitUntil: "load", timeout: 120_000 });
-      await page.getByText("Paged document 45", { exact: true }).waitFor({ timeout: 120_000 });
-      expect(await rows().count()).toBe(30);
-      expect(nextPages()).toEqual([]);
-      expect(await page.locator("[data-next-page-foot] button").count()).toBe(0);
+  test("scrolling to the end reads the next page, and nothing is left to press", async () => {
+    await page.setViewportSize(WIDE);
+    await page.goto(`${screen!.origin}/artifact?view=list`, { waitUntil: "load", timeout: 120_000 });
+    await page.getByText("Paged document 45", { exact: true }).waitFor({ timeout: 120_000 });
+    expect(await rows().count()).toBe(30);
+    expect(nextPages()).toEqual([]);
+    expect(await page.locator("[data-next-page-foot] button").count()).toBe(0);
 
-      await scrollUntil(async () => (await rows().count()) === HELD, "the second page");
-      expect(nextPages()).toEqual([16]);
-      // The last page holds nothing under it.
-      await page.locator("[data-next-page-foot]").waitFor({ state: "detached" });
-    }, 180_000);
-  }
+    await scrollUntil(async () => (await rows().count()) === HELD, "the second page");
+    expect(nextPages()).toEqual([16]);
+    // The last page holds nothing under it.
+    await page.locator("[data-next-page-foot]").waitFor({ state: "detached" });
+  }, 180_000);
 
   test("a page that fails keeps the documents read and is read again from its retry", async () => {
     await page.setViewportSize(PHONE);

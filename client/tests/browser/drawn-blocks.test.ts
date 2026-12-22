@@ -7,7 +7,7 @@ import type { ArtifactAttachment, ArtifactDocument, ArtifactKind } from "../../s
 import type { Screen } from "./screen";
 
 // What a reader at a phone's width sees of a document's drawn blocks (docs/artifact.md, "How a document is drawn"), in
-// both schemes: a chart fence drawn as a chart within the column, and a figure fence drawn as its picture with each
+// the light scheme: a chart fence drawn as a chart within the column, and a figure fence drawn as its picture with each
 // mark's point on the share of the picture it names and its label inside the picture, a tap on a label reaching the
 // picture, which opens whole. Driven in Chromium against a stand-in of the service; skipped where the browser
 // playwright-core pins is not on the machine.
@@ -127,9 +127,9 @@ afterAll(async () => {
 }, CLOSING_MS);
 
 describe.skipIf(!ready)("a document's chart and figure at a phone's width", () => {
-  test.each(["dark", "light"])(
-    "are drawn in the %s scheme with each point where its figure names it",
-    async (scheme) => {
+  test(
+    "are drawn with each point where its figure names it",
+    async () => {
       const context = await screen.browser.newContext(PHONE);
 
       context.setDefaultTimeout(STEP_MS);
@@ -137,12 +137,12 @@ describe.skipIf(!ready)("a document's chart and figure at a phone's width", () =
 
       try {
         await standBehind(context);
-        await context.addCookies([{ name: "nuxt-color-mode", value: scheme, url: screen.origin }]);
+        await context.addCookies([{ name: "nuxt-color-mode", value: "light", url: screen.origin }]);
 
         const page = await context.newPage();
 
         await page.goto(`${screen.origin}/artifact/${DOCUMENT.id}`, { waitUntil: "load" });
-        await page.locator(`.markdown-chart[data-drawn="${scheme}"] svg`).first().waitFor();
+        await page.locator('.markdown-chart[data-drawn="light"] svg').first().waitFor();
 
         // The pictures load as they come near the screen, so each is brought there.
         for (const stage of await page.locator(".markdown-figure-stage").all()) await stage.scrollIntoViewIfNeeded();

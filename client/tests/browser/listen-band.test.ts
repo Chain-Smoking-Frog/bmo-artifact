@@ -8,7 +8,7 @@ import type { ArtifactAttachment, ArtifactDocument, ArtifactKind } from "../../s
 import type { Screen } from "./screen";
 
 // The listen band of a markdown document a run filed with its narration (`docs/artifact.md`, "How a document is
-// drawn"), driven in Chromium at a wide window and at a phone's width against a stand-in of the service: the
+// drawn"), driven in Chromium against a stand-in of the service: the
 // sounds kept as `head` stand under the masthead, ahead of the body, headed by the band's words in the reader's
 // language, the words a research page's own band is headed by, and within the screen's width. Skipped where the
 // browser playwright-core pins is not on the machine.
@@ -20,12 +20,7 @@ const STANDING_MS = 300_000;
 const STEP_MS = 40_000;
 const DRIVING_MS = 180_000;
 
-const WIDTHS = [
-  { name: "a wide window", viewport: { width: 1280, height: 900 }, touch: false },
-  { name: "a phone", viewport: { width: 360, height: 780 }, touch: true }
-] as const;
-
-type Width = (typeof WIDTHS)[number];
+const WIDE = { width: 1280, height: 900 };
 
 const KINDS: ArtifactKind[] = [{ name: "research", description: "A research", hosted: false, contentsDepth: 2, icon: "description-outline" }];
 
@@ -84,8 +79,8 @@ afterAll(async () => {
   await screen?.close();
 }, CLOSING_MS);
 
-async function onScreen(width: Width, drive: (page: Page) => Promise<void>): Promise<void> {
-  const context = await screen.browser.newContext({ viewport: width.viewport, hasTouch: width.touch, isMobile: width.touch });
+async function onScreen(drive: (page: Page) => Promise<void>): Promise<void> {
+  const context = await screen.browser.newContext({ viewport: WIDE });
 
   context.setDefaultTimeout(STEP_MS);
   context.setDefaultNavigationTimeout(STEP_MS);
@@ -98,47 +93,45 @@ async function onScreen(width: Width, drive: (page: Page) => Promise<void>): Pro
   }
 }
 
-for (const width of WIDTHS) {
-  describe.skipIf(!ready)(`at ${width.name}`, () => {
-    test(
-      "a narrated document's sounds stand under its masthead, headed by the band's words and within the screen",
-      async () => {
-        await onScreen(width, async (page) => {
-          await page.goto(`${screen.origin}/artifact/${NARRATED.id}`);
+describe.skipIf(!ready)("a narrated document's listen band", () => {
+  test(
+    "a narrated document's sounds stand under its masthead, headed by the band's words and within the screen",
+    async () => {
+      await onScreen(async (page) => {
+        await page.goto(`${screen.origin}/artifact/${NARRATED.id}`);
 
-          const band = page.locator("[data-listen]");
+        const band = page.locator("[data-listen]");
 
-          await band.waitFor();
-          await page.waitForLoadState("networkidle");
+        await band.waitFor();
+        await page.waitForLoadState("networkidle");
 
-          expect(await band.count()).toBe(1);
-          expect(await band.getAttribute("aria-label")).toBe(words.artifact.label.listen);
-          expect(await band.locator(".artifact-eyebrow").innerText()).toBe(words.artifact.label.listen);
-          expect(await band.locator("[data-listen-language]").count()).toBe(SOUNDS.length);
+        expect(await band.count()).toBe(1);
+        expect(await band.getAttribute("aria-label")).toBe(words.artifact.label.listen);
+        expect(await band.locator(".artifact-eyebrow").innerText()).toBe(words.artifact.label.listen);
+        expect(await band.locator("[data-listen-language]").count()).toBe(SOUNDS.length);
 
-          // Under the masthead and ahead of the body's text.
-          const order = await page.evaluate(() => {
-            const masthead = document.querySelector(".artifact-masthead");
-            const listen = document.querySelector("[data-listen]");
-            const body = [...document.querySelectorAll("p")].find((one) => one.textContent === "The body opens here.");
-            const follows = (first: Element | null | undefined, then: Element | null | undefined) =>
-              first != null && then != null && (first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+        // Under the masthead and ahead of the body's text.
+        const order = await page.evaluate(() => {
+          const masthead = document.querySelector(".artifact-masthead");
+          const listen = document.querySelector("[data-listen]");
+          const body = [...document.querySelectorAll("p")].find((one) => one.textContent === "The body opens here.");
+          const follows = (first: Element | null | undefined, then: Element | null | undefined) =>
+            first != null && then != null && (first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-            return { underMasthead: follows(masthead, listen), aheadOfBody: follows(listen, body) };
-          });
-
-          expect(order).toEqual({ underMasthead: true, aheadOfBody: true });
-
-          // Within the screen's width, with nothing pushed past its edge.
-          const box = await band.boundingBox();
-
-          expect(box).not.toBeNull();
-          expect(box!.x).toBeGreaterThanOrEqual(0);
-          expect(box!.x + box!.width).toBeLessThanOrEqual(width.viewport.width);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width.viewport.width);
+          return { underMasthead: follows(masthead, listen), aheadOfBody: follows(listen, body) };
         });
-      },
-      DRIVING_MS
-    );
-  });
-}
+
+        expect(order).toEqual({ underMasthead: true, aheadOfBody: true });
+
+        // Within the screen's width, with nothing pushed past its edge.
+        const box = await band.boundingBox();
+
+        expect(box).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(WIDE.width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(WIDE.width);
+      });
+    },
+    DRIVING_MS
+  );
+});

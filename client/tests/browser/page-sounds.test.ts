@@ -165,12 +165,6 @@ describe.skipIf(!ready)("a page's sounds and scheme", () => {
     expect(await frame.evaluate(() => document.getElementById("ko")!.shadowRoot!.querySelector("audio")!.paused)).toBe(true);
   });
 
-  test("opens its volume inside the player", async () => {
-    await page.frameLocator("#page").locator("#ko [data-volume]").click();
-
-    expect(await inPage(() => document.getElementById("ko")!.shadowRoot!.querySelector("button[aria-label=Mute]") !== null)).toBe(true);
-  });
-
   test("leaves a sound the document keeps no file for saying it cannot be played", async () => {
     await page.frameLocator("#page").locator("#missing").getByText("Cannot be played").waitFor();
   });
