@@ -1,5 +1,5 @@
 //! The OpenAPI document (`docs/api.md`, "The wire"): the committed one is what the code generates, and it
-//! states every route, event and tool the API document names, at the repository's version.
+//! states every route the API document names, and which of them the console reaches.
 
 use crate::support;
 
