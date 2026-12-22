@@ -940,8 +940,9 @@ then a line for each file it attached, replaced or removed, naming the attachmen
 
 ## The client
 
-`bmo_artifact::client` is the service's own Rust client: one method for each route, sending and reading
-the types of `bmo_artifact::wire`, which the routes answer with and the OpenAPI document is generated from.
+`bmo_artifact::client` is the service's own Rust client: one method for each route its callers call,
+sending and reading the types of `bmo_artifact::wire`, which the routes answer with and the OpenAPI document is
+generated from.
 A refusal comes back as the route's status with its `code` and `error`. A call waits for its answer however
 long the service takes, and ends only with the answer or a refused or broken connection. The command and the
 MCP server reach the service through it. The console bundle reads the TypeScript types generated from `docs/openapi.json`.

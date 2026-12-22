@@ -30,7 +30,7 @@ src/
   pool.rs                  connection pools and how a statement is bound and run on them
   wire.rs                  the members, bodies and queries the routes answer and take
   openapi.rs               the OpenAPI document, gathered from every route and tool linked in
-  client.rs                the service's own Rust client, one method a route
+  client.rs                the service's own Rust client, a method for each route its callers call
   events.rs                the event kinds and the publisher every change goes through
   reader.rs                the page reader, over bmo-explorer's client
   accounts.rs              the account service, over bmo-web's client: the units a reader stands under, a company and its tree, the storage setting, a caller's key asked, the design declared

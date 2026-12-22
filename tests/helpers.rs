@@ -1,9 +1,7 @@
 //! The shared helpers, held to the cases their TypeScript twins answer alike: the answer ceiling a reading is
 //! cut at, and a line's `{name}` marks filled in.
 
-use bmo_artifact::helpers::ceiling::{
-  MAX_ANSWER_CHARS, Said, cap_items, count_text,
-};
+use bmo_artifact::helpers::ceiling::{MAX_ANSWER_CHARS, Said, cap_items, count_text};
 use bmo_artifact::helpers::marks::fill_marks;
 use serde::Deserialize;
 

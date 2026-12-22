@@ -176,9 +176,7 @@ async fn sweep() {
 /// The process id a template's or a copy's name carries, if the name is one the sweep drops: one of
 /// its prefixes followed by the id alone or by the id and a count.
 fn process_of(name: &str) -> Option<u32> {
-  let rest = [TEMPLATE, COPY]
-    .into_iter()
-    .find_map(|prefix| name.strip_prefix(prefix))?;
+  let rest = [TEMPLATE, COPY].into_iter().find_map(|prefix| name.strip_prefix(prefix))?;
   let (process, count) = rest.split_once('_').unwrap_or((rest, "0"));
 
   count.parse::<u32>().ok()?;

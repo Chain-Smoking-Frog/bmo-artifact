@@ -39,11 +39,7 @@ pub async fn sweep(standing: &Standing) -> Result<(), Refused> {
 
 /// The scope of the document a link opens, for the events about it.
 async fn scope_of(standing: &Standing, document_id: i64) -> Result<Option<String>, Refused> {
-  Ok(
-    documents::read(standing.db()?, document_id)
-      .await?
-      .and_then(|row| row.document.scope),
-  )
+  Ok(documents::read(standing.db()?, document_id).await?.and_then(|row| row.document.scope))
 }
 
 /// The hash a password asked for a link is kept as; one that is not 4 to 128 characters refused `bad-request`.
@@ -163,8 +159,7 @@ impl Route for ListShares {
     let after = asked.after.map(|after| after.div_euclid(1000));
     let listing = Reader::of(&call)?.listing(standing).await?;
     let reader = listing.reader();
-    let (links, more) =
-      shares::list(standing.db()?, asked.document_id, after, limit, &reader).await?;
+    let (links, more) = shares::list(standing.db()?, asked.document_id, after, limit, &reader).await?;
     let address = &standing.settings.share.address;
 
     Ok(answer(
