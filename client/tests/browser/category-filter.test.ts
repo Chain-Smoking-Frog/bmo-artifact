@@ -9,7 +9,7 @@ import type { Browser, Page, Route } from "playwright-core";
 import type { Screen } from "./screen";
 
 // The list's category filter (docs/artifact.md, 「Where a person reads it」 and 「A document's category」), driven in a
-// real Chromium at a wide window and a phone's: the list's first filter stands every kind in the catalogue and the
+// real Chromium at a wide window: the list's first filter stands every kind in the catalogue and the
 // four standing categories at once, however few documents carry them — the stand-in's label values hold none of them
 // — a standing category's choice narrows the list by its label and a kind's by kind, and a row stands a carried
 // category as a badge in the pack's word. Skipped where the browser playwright-core pins is not on the machine.

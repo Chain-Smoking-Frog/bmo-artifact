@@ -19,7 +19,6 @@ const ready = browserReady();
 const RELAY = "/relay/artifact";
 // The screens' words, in Korean as the host gives them.
 const WORDS = words;
-const KIND_WORDS: Record<string, string> = words.artifact.kind;
 
 const WIDE = { width: 1280, height: 900 };
 
