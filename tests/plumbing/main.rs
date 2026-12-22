@@ -31,13 +31,16 @@ fn lines(lines: &[&str]) -> Vec<String> {
   lines.iter().map(|line| (*line).to_owned()).collect()
 }
 
+// How a verb ends, then the lines, the refusal and the exit code it ends with.
+type Ending = (Result<Answer, VerbError>, &'static [&'static str], Option<&'static str>, u8);
+
 #[test]
 fn each_way_a_verb_ends_prints_its_lines_or_its_refusal_and_exits_with_its_code() {
   let partly = |refusal: &str| VerbError::Partly {
     lines: lines(&["saved 12"]),
     refusal: refusal.to_owned(),
   };
-  let cases: [(Result<Answer, VerbError>, &[&str], Option<&str>, _); 6] = [
+  let cases: [Ending; 6] = [
     (Ok(lines(&["one", "two"]).into()), &["one", "two"], None, 0),
     (
       Ok(Answer {
