@@ -5,10 +5,9 @@
 use crate::support;
 
 use axum::http::{Method, StatusCode};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
-use support::service::{CONSOLE_TOKEN, MODULE, SHARE_ADDRESS, STYLESHEET, Service, layer_file};
+use support::pictures::png;
+use support::service::{MODULE, SHARE_ADDRESS, STYLESHEET, Service, layer_file};
 
 const WORDS: &[u8] = br#"{
   "en": { "artifact": {
@@ -32,20 +31,8 @@ async fn built() -> Service {
   .await
 }
 
-fn png() -> Vec<u8> {
-  let mut png = Vec::new();
-
-  image::RgbaImage::from_pixel(40, 30, image::Rgba([200, 40, 40, 255]))
-    .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-    .expect("a png is written");
-  png
-}
-
 async fn filed(service: &Service, document: Value) -> i64 {
-  let made = service.call(Method::POST, "/documents", Some(document)).await;
-
-  assert_eq!(made.status, StatusCode::CREATED, "{}", made.json());
-  made.json()["id"].as_i64().expect("an id")
+  service.filed(document, &[]).await["id"].as_i64().expect("an id")
 }
 
 async fn shared(service: &Service, id: i64) -> String {
@@ -57,7 +44,7 @@ async fn shared(service: &Service, id: i64) -> String {
 
 // The console asks the head as a share read: its own token, and no role and no owner key.
 async fn head(service: &Service, path: &str) -> (StatusCode, Value) {
-  let answered = service.call_by(Some(CONSOLE_TOKEN), Method::GET, path, None, &[]).await;
+  let answered = service.read_by_console(path).await;
 
   (answered.status, answered.json())
 }
@@ -71,15 +58,7 @@ async fn a_research_reads_as_its_title_its_kind_led_description_and_its_picture_
             "actorName": "tester", "labels": {} }),
   )
   .await;
-  let pictured = service
-    .call(
-      Method::POST,
-      &format!("/documents/{id}/attachments"),
-      Some(json!({ "name": "cover.png", "mediaType": "image/png", "content": STANDARD.encode(png()) })),
-    )
-    .await;
-
-  assert_eq!(pictured.status, StatusCode::CREATED, "{}", pictured.json());
+  service.attached(id, "cover.png", "image/png", &png(40, 30, [200, 40, 40])).await;
 
   let token = shared(&service, id).await;
   let (status, english) = head(&service, &format!("/shares/{token}/head")).await;

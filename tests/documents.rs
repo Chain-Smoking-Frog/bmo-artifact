@@ -9,6 +9,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bmo_artifact::reader::Preview;
 use serde_json::{Value, json};
+use support::pictures::png;
 use support::service::Service;
 
 fn record(title: &str, body: &str) -> Value {
@@ -20,19 +21,6 @@ fn record(title: &str, body: &str) -> Value {
     "actorName": "tester",
     "labels": { "topic": "plans" },
   })
-}
-
-fn png() -> Vec<u8> {
-  png_in([200, 40, 40])
-}
-
-fn png_in([red, green, blue]: [u8; 3]) -> Vec<u8> {
-  let mut png = Vec::new();
-
-  image::RgbaImage::from_pixel(40, 30, image::Rgba([red, green, blue, 255]))
-    .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-    .expect("a png is written");
-  png
 }
 
 #[tokio::test]
@@ -215,7 +203,10 @@ async fn a_page_is_filed_as_its_html_and_goes_out_as_a_hosted_page() {
 async fn a_picture_a_page_writes_inside_it_as_data_is_its_cover() {
   let service = Service::new().await;
   let page = |image: &str| format!("<!doctype html><title>Slides</title><h1>Slides</h1>{image}");
-  let drawn = format!("<img alt=\"slide\" src=\"data:image/png;base64,{}\">", STANDARD.encode(png()));
+  let drawn = format!(
+    "<img alt=\"slide\" src=\"data:image/png;base64,{}\">",
+    STANDARD.encode(png(40, 30, [200, 40, 40]))
+  );
   let id = service
     .call(
       Method::POST,
@@ -377,14 +368,14 @@ async fn an_attachment_is_kept_listed_and_sent_with_its_range_and_its_picture_is
     "a sound is no picture, and the pictured list holds no such document"
   );
 
-  let picture = attach("plan.png", "image/png", png(), None).await.json();
+  let picture = attach("plan.png", "image/png", png(40, 30, [200, 40, 40]), None).await.json();
 
   assert_eq!(
     (picture["kind"].as_str(), picture["mediaType"].as_str()),
     (Some("image"), Some("image/avif"))
   );
 
-  let again = attach("plan.png", "image/png", png(), None).await;
+  let again = attach("plan.png", "image/png", png(40, 30, [200, 40, 40]), None).await;
 
   assert_eq!(again.status, StatusCode::BAD_REQUEST);
   assert_eq!(
@@ -461,7 +452,7 @@ async fn assert_second_is_cover(body: &str) {
       .call(
         Method::POST,
         &format!("/documents/{id}/attachments"),
-        Some(json!({ "name": name, "mediaType": "image/png", "content": STANDARD.encode(png_in(colour)) })),
+        Some(json!({ "name": name, "mediaType": "image/png", "content": STANDARD.encode(png(40, 30, colour)) })),
       )
       .await;
 
@@ -549,7 +540,7 @@ async fn a_reference_is_read_with_its_preview_and_its_picture_through_the_reader
   service.web.pictures.lock().expect("the book").insert(
     "https://source.example/card.png".to_owned(),
     bmo_artifact::reader::Picture {
-      bytes: png(),
+      bytes: png(40, 30, [200, 40, 40]),
       media_type: "image/png".to_owned(),
     },
   );
@@ -785,7 +776,9 @@ async fn a_kept_file_is_replaced_under_its_number_and_name_and_removed_with_no_s
   };
   let sound = attach("narration-ko.ogg", b"OggS first draft".to_vec(), Some("head")).await;
   let sound_id = sound["id"].as_i64().expect("an id");
-  let picture_id = attach("plan.png", png_in([200, 40, 40]), None).await["id"].as_i64().expect("an id");
+  let picture_id = attach("plan.png", png(40, 30, [200, 40, 40]), None).await["id"]
+    .as_i64()
+    .expect("an id");
   let sound_path = format!("/documents/{id}/attachments/{sound_id}");
   let token =
     service.call(Method::POST, "/shares", Some(json!({ "documentId": id }))).await.json()["token"]
@@ -866,7 +859,7 @@ async fn a_kept_file_is_replaced_under_its_number_and_name_and_removed_with_no_s
     .call(
       Method::PUT,
       &picture_path,
-      Some(json!({ "content": STANDARD.encode(png_in([40, 40, 200])) })),
+      Some(json!({ "content": STANDARD.encode(png(40, 30, [40, 40, 200])) })),
     )
     .await;
 

@@ -1,5 +1,5 @@
 //! The harness plugin's MCP server as a harness starts it (`docs/api.md`, "The harness plugin"):
-//! `bmo-artifact mcp` answers the handshake at the repository's version and lists exactly its twelve tools;
+//! `bmo-artifact mcp` answers the handshake at the repository's version and lists exactly its tools;
 //! a tool's call reaches the service through the client acting for the owner its environment names, and a refusal
 //! comes back as a tool error.
 
@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use support::ROOT;
+use support::pictures::png;
 use support::service::{CALLER, Service, TOKEN};
 
 /// The server started as a harness starts it, its answers read a line at a time; taken down when dropped.
@@ -96,6 +97,14 @@ impl Server {
     server.send(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
     (server, initialized)
   }
+
+  // One tool's call and the result it answers.
+  fn call(&mut self, id: i64, name: &str, arguments: Value) -> Value {
+    self.send(json!({
+      "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": arguments },
+    }));
+    self.answer(id)["result"].clone()
+  }
 }
 
 impl Drop for Server {
@@ -160,21 +169,15 @@ async fn a_harness_files_a_document_finds_it_and_shares_it_through_the_tools() {
   let address = service.listening().await;
   let answers = tokio::task::spawn_blocking(move || {
     let (mut server, _) = Server::started(&address);
-    let mut call = |id: i64, name: &str, arguments: Value| {
-      server.send(json!({
-        "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": arguments },
-      }));
-      server.answer(id)["result"].clone()
-    };
-    let filed = call(
+    let filed = server.call(
       2,
       "artifact_file",
       json!({ "body": { "kind": "record", "title": "Harness notes", "body": "What the harness *found*.", "actorName": "tester", "labels": {} } }),
     );
     let id = filed["structuredContent"]["id"].clone();
-    let found = call(3, "artifact_search", json!({ "q": "harness" }));
-    let content = call(4, "artifact_content", json!({ "documentId": id }));
-    let shared = call(5, "artifact_share", json!({ "documentId": id }));
+    let found = server.call(3, "artifact_search", json!({ "q": "harness" }));
+    let content = server.call(4, "artifact_content", json!({ "documentId": id }));
+    let shared = server.call(5, "artifact_share", json!({ "documentId": id }));
 
     (filed, found, content, shared)
   })
@@ -205,23 +208,17 @@ async fn a_harness_guards_a_link_with_a_password_and_takes_it_off_through_the_to
   let address = service.listening().await;
   let answers = tokio::task::spawn_blocking(move || {
     let (mut server, _) = Server::started(&address);
-    let mut call = |id: i64, name: &str, arguments: Value| {
-      server.send(json!({
-        "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": arguments },
-      }));
-      server.answer(id)["result"].clone()
-    };
-    let filed = call(
+    let filed = server.call(
       2,
       "artifact_file",
       json!({ "body": { "kind": "record", "title": "Guarded notes", "body": "Words.", "actorName": "tester", "labels": {} } }),
     );
     let id = filed["structuredContent"]["id"].clone();
-    let shared = call(3, "artifact_share", json!({ "documentId": id, "password": "open sesame" }));
+    let shared = server.call(3, "artifact_share", json!({ "documentId": id, "password": "open sesame" }));
     let token = shared["structuredContent"]["token"].clone();
-    let short = call(4, "artifact_share_password", json!({ "token": token, "password": "abc" }));
-    let changed = call(5, "artifact_share_password", json!({ "token": token, "password": "another one" }));
-    let off = call(6, "artifact_share_password", json!({ "token": token }));
+    let short = server.call(4, "artifact_share_password", json!({ "token": token, "password": "abc" }));
+    let changed = server.call(5, "artifact_share_password", json!({ "token": token, "password": "another one" }));
+    let off = server.call(6, "artifact_share_password", json!({ "token": token }));
 
     (shared, short, changed, off)
   })
@@ -238,13 +235,7 @@ async fn a_harness_guards_a_link_with_a_password_and_takes_it_off_through_the_to
 
 // A small picture's bytes, in base64 as the attach tool takes them.
 fn picture() -> String {
-  let mut bytes = std::io::Cursor::new(Vec::new());
-
-  image::RgbaImage::from_pixel(40, 30, image::Rgba([200, 40, 40, 255]))
-    .write_to(&mut bytes, image::ImageFormat::Png)
-    .expect("the picture is written");
-
-  base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes.into_inner())
+  base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png(40, 30, [200, 40, 40]))
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -253,13 +244,7 @@ async fn a_file_the_body_names_nowhere_is_refused_by_the_attach_tool_and_one_it_
   let address = service.listening().await;
   let answers = tokio::task::spawn_blocking(move || {
     let (mut server, _) = Server::started(&address);
-    let mut call = |id: i64, name: &str, arguments: Value| {
-      server.send(json!({
-        "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": arguments },
-      }));
-      server.answer(id)["result"].clone()
-    };
-    let filed = call(
+    let filed = server.call(
       2,
       "artifact_file",
       json!({ "body": { "kind": "record", "title": "A report", "body": "The plan:\n\n![The plan](plan.png)\n\nThe site as [read aloud](<site%20notes.ogg>).\n", "actorName": "tester", "labels": {} } }),
@@ -269,11 +254,11 @@ async fn a_file_the_body_names_nowhere_is_refused_by_the_attach_tool_and_one_it_
     let sound = || "T2dnUwAC".to_owned();
     let mut head = attach("narration.ogg", "audio/ogg", sound());
     head["role"] = json!("head");
-    let undrawn = call(3, "artifact_attach", attach("other.png", "image/png", picture()));
-    let drawn = call(4, "artifact_attach", attach("plan.png", "image/png", picture()));
-    let unlinked = call(5, "artifact_attach", attach("other.ogg", "audio/ogg", sound()));
-    let linked = call(6, "artifact_attach", attach("site notes.ogg", "audio/ogg", sound()));
-    let heard = call(7, "artifact_attach", head);
+    let undrawn = server.call(3, "artifact_attach", attach("other.png", "image/png", picture()));
+    let drawn = server.call(4, "artifact_attach", attach("plan.png", "image/png", picture()));
+    let unlinked = server.call(5, "artifact_attach", attach("other.ogg", "audio/ogg", sound()));
+    let linked = server.call(6, "artifact_attach", attach("site notes.ogg", "audio/ogg", sound()));
+    let heard = server.call(7, "artifact_attach", head);
 
     (undrawn, drawn, unlinked, linked, heard)
   })
@@ -309,18 +294,12 @@ async fn a_harness_publishes_a_document_from_a_file_and_answers_its_link() {
   let path = file.display().to_string();
   let answers = tokio::task::spawn_blocking(move || {
     let (mut server, _) = Server::started(&address);
-    let mut call = |id: i64, name: &str, arguments: Value| {
-      server.send(json!({
-        "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": arguments },
-      }));
-      server.answer(id)["result"].clone()
-    };
-    let published = call(
+    let published = server.call(
       2,
       "artifact_publish",
       json!({ "title": "Quarterlies", "description": "What the quarter came to.", "path": path, "actorName": "tester" }),
     );
-    let both = call(
+    let both = server.call(
       3,
       "artifact_publish",
       json!({ "title": "Twice", "body": "Words.", "path": path, "actorName": "tester" }),
@@ -374,14 +353,7 @@ async fn a_path_is_judged_for_the_turn_the_agents_place_records_at_each_call() {
       ],
     );
     let mut call = |id: i64| {
-      server.send(json!({
-        "jsonrpc": "2.0", "id": id, "method": "tools/call",
-        "params": {
-          "name": "artifact_publish",
-          "arguments": { "title": "Notes", "path": path, "actorName": "tester" },
-        },
-      }));
-      server.answer(id)["result"].clone()
+      server.call(id, "artifact_publish", json!({ "title": "Notes", "path": path, "actorName": "tester" }))
     };
     let turn = |agent: &str| {
       let record = json!({ "person": false, "endedAt": 1, "env": { "BMO_TURN_AGENT": agent } });
@@ -426,11 +398,7 @@ async fn filed_for(owner: &'static [(&'static str, &'static str)]) -> Value {
   tokio::task::spawn_blocking(move || {
     let (mut server, _) = Server::started_for(&address, owner);
 
-    server.send(json!({
-      "jsonrpc": "2.0", "id": 2, "method": "tools/call",
-      "params": { "name": "artifact_file", "arguments": { "body": { "kind": "record", "title": "Notes", "body": "Words.", "actorName": "tester", "labels": {} } } },
-    }));
-    server.answer(2)["result"].clone()
+    server.call(2, "artifact_file", json!({ "body": { "kind": "record", "title": "Notes", "body": "Words.", "actorName": "tester", "labels": {} } }))
   })
   .await
   .expect("the harness ran")

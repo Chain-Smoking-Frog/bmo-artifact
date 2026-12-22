@@ -32,12 +32,6 @@ async fn published(service: &Service) -> Value {
   published.json()
 }
 
-// A share read as whoever serves the service to a browser relays it: the console's token, no role, no owner
-// key, and no session of the reader's own.
-async fn read(service: &Service, path: &str) -> support::service::Answered {
-  service.call_by(Some(CONSOLE_TOKEN), Method::GET, path, None, &[]).await
-}
-
 #[tokio::test]
 async fn publishing_a_markdown_document_answers_its_id_and_a_link_with_no_end() {
   let service = Service::new().await;
@@ -72,11 +66,11 @@ async fn the_link_still_opens_after_the_service_stands_up_again() {
 
   service.restart();
 
-  let content = read(&service, &format!("/shares/{token}/content")).await;
+  let content = service.read_by_console(&format!("/shares/{token}/content")).await;
 
   assert_eq!((content.status, content.bytes.as_slice()), (StatusCode::OK, WORDS.as_bytes()));
   assert_eq!(
-    read(&service, &format!("/shares/{token}")).await.json()["url"],
+    service.read_by_console(&format!("/shares/{token}")).await.json()["url"],
     format!("{SHARE_ADDRESS}/{token}")
   );
 }
@@ -96,19 +90,22 @@ async fn the_link_serves_the_newest_body_where_the_document_is_rewritten() {
     )
     .await;
 
-  let content = read(&service, &format!("/shares/{token}/content")).await;
+  let content = service.read_by_console(&format!("/shares/{token}/content")).await;
 
   assert_eq!(
     (content.status, content.bytes.as_slice()),
     (StatusCode::OK, b"# Quarterlies\n\nWhat the *quarter* came to, said again.\n".as_slice())
   );
-  assert_eq!(read(&service, &format!("/shares/{token}")).await.json()["token"], token.as_str());
+  assert_eq!(
+    service.read_by_console(&format!("/shares/{token}")).await.json()["token"],
+    token.as_str()
+  );
 }
 
 #[tokio::test]
 async fn a_token_that_named_no_link_is_a_plain_404() {
   let service = Service::new().await;
-  let answered = read(&service, "/shares/abcdefgh").await;
+  let answered = service.read_by_console("/shares/abcdefgh").await;
 
   assert_eq!(answered.status, StatusCode::NOT_FOUND);
   assert_eq!(answered.json()["code"], "not-found");
@@ -124,7 +121,7 @@ async fn a_document_let_go_of_leaves_its_link_answering_what_it_opened() {
 
   service.call(Method::DELETE, "/scopes/team-a", None).await;
 
-  let ended = read(&service, &format!("/shares/{token}/document")).await;
+  let ended = service.read_by_console(&format!("/shares/{token}/document")).await;
 
   assert_eq!((ended.status, ended.json()["code"].clone()), (StatusCode::GONE, json!("gone")));
   assert_eq!(

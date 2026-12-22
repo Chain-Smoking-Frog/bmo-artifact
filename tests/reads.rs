@@ -8,28 +8,16 @@ use crate::support;
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 use support::scratch::Scratch;
-use support::service::{CONSOLE_TOKEN, Service};
+use support::service::{CONSOLE_TOKEN, Service, record};
 
 // A document filed for `owner`; where none is named, one with no owner, which the administrator reads.
 async fn filed(service: &Service, title: &str, owner: Option<&str>) -> i64 {
-  let Some(owner) = owner else {
-    return service.unowned(title).await["id"].as_i64().expect("an id");
+  let made = match owner {
+    Some(owner) => service.filed(record(title), &[("owner-key", owner)]).await,
+    None => service.unowned(title).await,
   };
-  let headers = [("owner-key", owner)];
 
-  service
-    .call_with(
-      Method::POST,
-      "/documents",
-      Some(
-        json!({ "kind": "record", "title": title, "body": "Words.", "actorName": "tester", "labels": {} }),
-      ),
-      &headers,
-    )
-    .await
-    .json()["id"]
-    .as_i64()
-    .expect("an id")
+  made["id"].as_i64().expect("an id")
 }
 
 // A read kept through the console for the account named: a member, or the administrator where the test's account

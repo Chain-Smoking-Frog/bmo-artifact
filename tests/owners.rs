@@ -13,7 +13,8 @@ use axum::http::{Method, StatusCode};
 use bmo_artifact::store::unit_shares;
 use serde_json::{Value, json};
 use support::accounts::Directory;
-use support::service::{CONSOLE_TOKEN, Service, TOKEN};
+use support::pictures::png;
+use support::service::{CONSOLE_TOKEN, Service, TOKEN, record};
 
 /// The company the owner stands in.
 const COMPANY: i64 = 1;
@@ -68,21 +69,8 @@ async fn filed(service: &Service, title: &str, owner: Option<&str>) -> Value {
   let Some(owner) = owner else {
     return service.unowned(title).await;
   };
-  let headers = [("owner-key", owner)];
-  let made = service
-    .call_with(
-      Method::POST,
-      "/documents",
-      Some(
-        json!({ "kind": "record", "title": title, "body": "Words.", "actorName": "tester", "labels": {} }),
-      ),
-      &headers,
-    )
-    .await;
 
-  assert_eq!(made.status, StatusCode::CREATED, "{}", made.json());
-
-  made.json()
+  service.filed(record(title), &[("owner-key", owner)]).await
 }
 
 fn id_of(document: &Value) -> i64 {
@@ -473,20 +461,10 @@ async fn the_owner_picks_units_from_its_companys_tree() {
   assert_eq!(status, StatusCode::CONFLICT, "{refused}");
 }
 
-// A small PNG picture's bytes.
-fn png() -> Vec<u8> {
-  let mut bytes = Vec::new();
-
-  image::RgbImage::from_pixel(4, 4, image::Rgb([20, 120, 200]))
-    .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
-    .expect("a png");
-  bytes
-}
-
 #[tokio::test]
 async fn a_unit_of_the_tree_carries_its_picture_served_through_the_document() {
   let (directory, accounts) = organisation().await;
-  let picture = png();
+  let picture = png(4, 4, [20, 120, 200]);
 
   directory.picture(TEAM, &picture, "image/png", "1700");
   directory.picture(ELSEWHERE, &picture, "image/png", "1800");

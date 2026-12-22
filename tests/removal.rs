@@ -10,7 +10,7 @@ use crate::support;
 use axum::http::{Method, StatusCode};
 use bmo_artifact::store::unit_shares;
 use serde_json::{Value, json};
-use support::service::{CONSOLE_TOKEN, Service};
+use support::service::{CONSOLE_TOKEN, Service, record};
 
 const GOING: &str = "7";
 const STAYING: &str = "8";
@@ -18,17 +18,7 @@ const STAYING: &str = "8";
 const ADMINISTRATOR: &str = "1";
 
 async fn filed(service: &Service, title: &str) -> i64 {
-  let made = service
-    .call(
-      Method::POST,
-      "/documents",
-      Some(
-        json!({ "kind": "record", "title": title, "body": "Words.", "actorName": "tester", "labels": {} }),
-      ),
-    )
-    .await;
-  assert_eq!(made.status, StatusCode::CREATED, "{}", made.json());
-  made.json()["id"].as_i64().expect("an id")
+  service.filed(record(title), &[]).await["id"].as_i64().expect("an id")
 }
 
 async fn owned_by(service: &Service, id: i64, owner: &str) {

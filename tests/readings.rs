@@ -6,8 +6,6 @@
 use crate::support;
 
 use axum::http::{Method, StatusCode};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use bmo_artifact::links;
 use bmo_artifact::readings::{READING_SECONDS, ReadingKey};
 use serde_json::json;
@@ -43,16 +41,7 @@ async fn filed(service: &Service) -> (i64, i64) {
     .json()["id"]
     .as_i64()
     .expect("a page");
-  let sound = service
-    .call(
-      Method::POST,
-      &format!("/documents/{id}/attachments"),
-      Some(json!({ "name": "narration-ko.ogg", "mediaType": "audio/ogg", "content": STANDARD.encode(b"OggS sound bytes") })),
-    )
-    .await
-    .json()["id"]
-    .as_i64()
-    .expect("a sound");
+  let sound = service.attached(id, "narration-ko.ogg", "audio/ogg", b"OggS sound bytes").await;
 
   (id, sound)
 }

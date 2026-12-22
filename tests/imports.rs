@@ -9,6 +9,7 @@ use std::time::Duration;
 use axum::http::{Method, StatusCode};
 use bmo_artifact::reader::{PageMarkup, Picture};
 use serde_json::{Value, json};
+use support::pictures::png;
 use support::service::Service;
 
 const PAGE: &str = r#"<!doctype html><html><head><title>Head title</title></head><body>
@@ -21,15 +22,6 @@ const PAGE: &str = r#"<!doctype html><html><head><title>Head title</title></head
   <img src="https://gone.example/missing.png" alt="Lost one">
 </article>
 </body></html>"#;
-
-fn png() -> Vec<u8> {
-  let mut png = Vec::new();
-
-  image::RgbImage::from_pixel(8, 8, image::Rgb([10, 120, 200]))
-    .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-    .expect("a png is written");
-  png
-}
 
 // The import once it is no longer fetching, asked again until it is, a few hundred times at most.
 async fn settled(service: &Service, id: i64) -> Value {
@@ -76,7 +68,7 @@ async fn a_page_is_read_its_figures_kept_and_filed_as_an_import_with_its_referen
   service.web.pictures.lock().expect("the book").insert(
     "https://site.example/pic.png".to_owned(),
     Picture {
-      bytes: png(),
+      bytes: png(8, 8, [10, 120, 200]),
       media_type: "image/png".to_owned(),
     },
   );

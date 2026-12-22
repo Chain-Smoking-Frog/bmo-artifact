@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use support::ROOT;
 use support::accounts::Directory;
 use support::cli::{Ran, cli};
+use support::pictures::png;
 use support::service::{CALLER, SHARE_ADDRESS, Service, TOKEN};
 
 /// The account whose supervisor files in the ground test, and the folder it is answered as its own.
@@ -301,9 +302,7 @@ async fn a_page_is_filed_as_it_stands_and_what_it_refuses_files_nothing() {
 fn picture(root: &tempfile::TempDir, name: &str) -> String {
   let path = root.path().join(name);
 
-  image::RgbaImage::from_pixel(40, 30, image::Rgba([200, 40, 40, 255]))
-    .save_with_format(&path, image::ImageFormat::Png)
-    .expect("the picture is written");
+  std::fs::write(&path, png(40, 30, [200, 40, 40])).expect("the picture is written");
 
   path.to_str().expect("a path").to_owned()
 }

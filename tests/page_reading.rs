@@ -2,6 +2,7 @@
 //! description and its words, the pictures inside it taken out, a markdown body's description and the links
 //! it makes, a file told by its bytes, and a kept file's name.
 
+use crate::support::pictures::png;
 use bmo_artifact::documents::filing::links_of;
 use bmo_artifact::documents::keeper::{KEPT_PICTURE, attachment_kind, file_name};
 use bmo_artifact::documents::page_reading::{
@@ -106,11 +107,7 @@ fn a_body_refers_to_each_web_page_it_links_once_in_its_order() {
 
 #[test]
 fn a_raster_picture_is_kept_as_an_avif_and_anything_else_is_not_a_picture() {
-  let mut png = Vec::new();
-
-  image::RgbImage::from_pixel(40, 30, image::Rgb([200, 40, 40]))
-    .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-    .expect("a png is written");
+  let png = png(40, 30, [200, 40, 40]);
 
   assert_eq!(raster_type(&png), Some("image/png"));
   assert_eq!(raster_type(b"OggS\0\x02"), None);

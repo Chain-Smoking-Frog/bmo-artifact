@@ -2,6 +2,7 @@
 
 pub mod accounts;
 pub mod cli;
+pub mod pictures;
 pub mod scratch;
 pub mod service;
 

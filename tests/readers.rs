@@ -12,7 +12,7 @@ use axum::http::{Method, StatusCode};
 use bmo_artifact::store::unit_shares;
 use serde_json::{Value, json};
 use support::accounts::Directory;
-use support::service::{CALLER, CONSOLE_TOKEN, Service};
+use support::service::{CALLER, CONSOLE_TOKEN, Service, record};
 
 /// The company the units stand in.
 const COMPANY: i64 = 1;
@@ -46,17 +46,8 @@ async fn service() -> Service {
   Service::with_accounts(&directory.listening().await).await
 }
 
-fn record(title: &str) -> Value {
-  json!({ "kind": "record", "title": title, "body": "Words.", "actorName": "tester", "labels": {} })
-}
-
-// A document filed by a caller naming the owner the headers name.
 async fn filed(service: &Service, title: &str, owner: (&str, &str)) -> i64 {
-  let made = service.call_with(Method::POST, "/documents", Some(record(title)), &[owner]).await;
-
-  assert_eq!(made.status, StatusCode::CREATED, "{}", made.json());
-
-  made.json()["id"].as_i64().expect("an id")
+  service.filed(record(title), &[owner]).await["id"].as_i64().expect("an id")
 }
 
 fn ids(page: &Value) -> Vec<i64> {

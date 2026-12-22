@@ -6,24 +6,16 @@
 use crate::support;
 
 use axum::http::{Method, StatusCode};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use bmo_artifact::share_passes::Attempts;
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::{Value, json};
-use support::service::{CONSOLE_TOKEN, SHARE_ADDRESS, Service};
+use support::service::{CONSOLE_TOKEN, SHARE_ADDRESS, Service, record};
 
 async fn filed(service: &Service, title: &str, scope: &str) -> i64 {
-  service
-    .call(
-      Method::POST,
-      "/documents",
-      Some(json!({ "kind": "record", "title": title, "body": "Words.", "scope": scope, "actorName": "tester", "labels": {} })),
-    )
-    .await
-    .json()["id"]
-    .as_i64()
-    .expect("an id")
+  let mut document = record(title);
+
+  document["scope"] = json!(scope);
+  service.filed(document, &[]).await["id"].as_i64().expect("an id")
 }
 
 #[tokio::test]
@@ -157,26 +149,13 @@ async fn a_password_guards_a_new_link_is_kept_as_its_hash_and_is_changed_and_tak
   );
 }
 
-async fn attached(service: &Service, id: i64, name: &str, bytes: &[u8]) -> i64 {
-  service
-    .call(
-      Method::POST,
-      &format!("/documents/{id}/attachments"),
-      Some(json!({ "name": name, "mediaType": "text/plain", "content": STANDARD.encode(bytes) })),
-    )
-    .await
-    .json()["id"]
-    .as_i64()
-    .expect("an attachment")
-}
-
 #[tokio::test]
 async fn a_live_link_opens_its_one_document_through_the_share_reads_with_no_role() {
   let service = Service::new().await;
   let id = filed(&service, "Shared", "team-a").await;
   let other = filed(&service, "Not shared", "team-a").await;
-  let kept = attached(&service, id, "notes.txt", b"Kept words.").await;
-  let elsewhere = attached(&service, other, "other.txt", b"Other words.").await;
+  let kept = service.attached(id, "notes.txt", "text/plain", b"Kept words.").await;
+  let elsewhere = service.attached(other, "other.txt", "text/plain", b"Other words.").await;
   let token =
     service.call(Method::POST, "/shares", Some(json!({ "documentId": id }))).await.json()["token"]
       .as_str()
@@ -186,7 +165,7 @@ async fn a_live_link_opens_its_one_document_through_the_share_reads_with_no_role
   let read = |path: String| {
     let service = &service;
 
-    async move { service.call_by(Some(CONSOLE_TOKEN), Method::GET, &path, None, &[]).await }
+    async move { service.read_by_console(&path).await }
   };
 
   let document = read(format!("/shares/{token}/document")).await;
@@ -243,18 +222,13 @@ async fn a_live_link_opens_its_one_document_through_the_share_reads_with_no_role
   assert_eq!(read(format!("/shares/{}/document", "u".repeat(8))).await.status, StatusCode::NOT_FOUND);
 }
 
-// A share read as the console relays it: its own token, and no role and no owner key.
-async fn read_by_console(service: &Service, path: &str) -> support::service::Answered {
-  service.call_by(Some(CONSOLE_TOKEN), Method::GET, path, None, &[]).await
-}
-
 fn code_of(answered: &support::service::Answered) -> (StatusCode, Value) {
   (answered.status, answered.json()["code"].clone())
 }
 
 // The pass `password` opens the link `token` names to, as the console asks it.
 async fn pass_for(service: &Service, token: &str, password: &str) -> String {
-  let asked = read_by_console(service, &format!("/shares/{token}/pass?password={password}")).await;
+  let asked = service.read_by_console(&format!("/shares/{token}/pass?password={password}")).await;
 
   assert_eq!(asked.status, StatusCode::OK, "{}", asked.json());
   asked.json()["pass"].as_str().expect("a pass").to_owned()
@@ -264,7 +238,7 @@ async fn pass_for(service: &Service, token: &str, password: &str) -> String {
 async fn a_link_with_a_password_opens_its_document_to_a_pass_alone_while_that_password_stands() {
   let service = Service::new().await;
   let id = filed(&service, "Guarded", "team-a").await;
-  let kept = attached(&service, id, "notes.txt", b"Kept words.").await;
+  let kept = service.attached(id, "notes.txt", "text/plain", b"Kept words.").await;
   let token = service
     .call(Method::POST, "/shares", Some(json!({ "documentId": id, "password": "open-sesame" })))
     .await
@@ -286,13 +260,13 @@ async fn a_link_with_a_password_opens_its_document_to_a_pass_alone_while_that_pa
 
   // The token reads the link alone.
   assert_eq!(
-    read_by_console(&service, &format!("/shares/{token}")).await.json()["password"],
+    service.read_by_console(&format!("/shares/{token}")).await.json()["password"],
     json!(true)
   );
 
   for read in &reads {
     assert_eq!(
-      code_of(&read_by_console(&service, &format!("/shares/{token}{read}")).await),
+      code_of(&service.read_by_console(&format!("/shares/{token}{read}")).await),
       (StatusCode::FORBIDDEN, json!("password-required")),
       "{read}"
     );
@@ -303,11 +277,11 @@ async fn a_link_with_a_password_opens_its_document_to_a_pass_alone_while_that_pa
     StatusCode::FORBIDDEN
   );
   assert_eq!(
-    code_of(&read_by_console(&service, &format!("/shares/{token}/pass?password=not-it")).await),
+    code_of(&service.read_by_console(&format!("/shares/{token}/pass?password=not-it")).await),
     (StatusCode::FORBIDDEN, json!("wrong-password"))
   );
 
-  let asked = read_by_console(&service, &format!("/shares/{token}/pass?password=open-sesame")).await;
+  let asked = service.read_by_console(&format!("/shares/{token}/pass?password=open-sesame")).await;
 
   assert_eq!(asked.status, StatusCode::OK, "{}", asked.json());
   assert_eq!(asked.header("cache-control"), "no-store");
@@ -316,25 +290,21 @@ async fn a_link_with_a_password_opens_its_document_to_a_pass_alone_while_that_pa
   let pass = asked.json()["pass"].as_str().expect("a pass").to_owned();
 
   // The pass stands in the token's place in every share read.
-  let document = read_by_console(&service, &format!("/shares/{pass}/document")).await;
+  let document = service.read_by_console(&format!("/shares/{pass}/document")).await;
 
   assert_eq!((document.status, document.json()["title"].clone()), (StatusCode::OK, json!("Guarded")));
+  assert_eq!(service.read_by_console(&format!("/shares/{pass}/kind")).await.json()["name"], "record");
+  assert_eq!(service.read_by_console(&format!("/shares/{pass}/content")).await.bytes, b"Words.");
   assert_eq!(
-    read_by_console(&service, &format!("/shares/{pass}/kind")).await.json()["name"],
-    "record"
-  );
-  assert_eq!(read_by_console(&service, &format!("/shares/{pass}/content")).await.bytes, b"Words.");
-  assert_eq!(
-    read_by_console(&service, &format!("/shares/{pass}/attachments")).await.json()["items"][0]["id"]
-      .as_i64(),
+    service.read_by_console(&format!("/shares/{pass}/attachments")).await.json()["items"][0]["id"].as_i64(),
     Some(kept)
   );
   assert_eq!(
-    read_by_console(&service, &format!("/shares/{pass}/attachments/{kept}")).await.bytes,
+    service.read_by_console(&format!("/shares/{pass}/attachments/{kept}")).await.bytes,
     b"Kept words."
   );
   assert_eq!(
-    read_by_console(&service, &format!("/shares/{pass}/references")).await.json()["items"],
+    service.read_by_console(&format!("/shares/{pass}/references")).await.json()["items"],
     json!([])
   );
   assert_eq!(
@@ -348,7 +318,7 @@ async fn a_link_with_a_password_opens_its_document_to_a_pass_alone_while_that_pa
   service.call(Method::PUT, &password, Some(json!({ "password": "other-words" }))).await;
 
   assert_eq!(
-    code_of(&read_by_console(&service, &format!("/shares/{pass}/document")).await),
+    code_of(&service.read_by_console(&format!("/shares/{pass}/document")).await),
     (StatusCode::FORBIDDEN, json!("password-required"))
   );
 
@@ -358,15 +328,15 @@ async fn a_link_with_a_password_opens_its_document_to_a_pass_alone_while_that_pa
   service.call(Method::PUT, &password, Some(json!({ "password": null }))).await;
 
   assert_eq!(
-    code_of(&read_by_console(&service, &format!("/shares/{changed}/document")).await),
+    code_of(&service.read_by_console(&format!("/shares/{changed}/document")).await),
     (StatusCode::FORBIDDEN, json!("password-required"))
   );
   assert_eq!(
-    read_by_console(&service, &format!("/shares/{token}/document")).await.status,
+    service.read_by_console(&format!("/shares/{token}/document")).await.status,
     StatusCode::OK
   );
   assert_eq!(
-    code_of(&read_by_console(&service, &format!("/shares/{token}/pass?password=other-words")).await),
+    code_of(&service.read_by_console(&format!("/shares/{token}/pass?password=other-words")).await),
     (StatusCode::BAD_REQUEST, json!("bad-request"))
   );
 
@@ -378,11 +348,11 @@ async fn a_link_with_a_password_opens_its_document_to_a_pass_alone_while_that_pa
   service.call(Method::DELETE, &format!("/shares/{token}"), None).await;
 
   assert_eq!(
-    code_of(&read_by_console(&service, &format!("/shares/{last}/document")).await),
+    code_of(&service.read_by_console(&format!("/shares/{last}/document")).await),
     (StatusCode::FORBIDDEN, json!("password-required"))
   );
   assert_eq!(
-    code_of(&read_by_console(&service, &format!("/shares/{token}/document")).await),
+    code_of(&service.read_by_console(&format!("/shares/{token}/document")).await),
     (StatusCode::GONE, json!("gone"))
   );
 }
@@ -401,12 +371,12 @@ async fn five_wrong_passwords_in_a_row_hold_the_link_even_from_the_right_one() {
 
   for _ in 0..5 {
     assert_eq!(
-      code_of(&read_by_console(&service, &format!("/shares/{token}/pass?password=not-it")).await),
+      code_of(&service.read_by_console(&format!("/shares/{token}/pass?password=not-it")).await),
       (StatusCode::FORBIDDEN, json!("wrong-password"))
     );
   }
 
-  let held = read_by_console(&service, &format!("/shares/{token}/pass?password=open-sesame")).await;
+  let held = service.read_by_console(&format!("/shares/{token}/pass?password=open-sesame")).await;
 
   assert_eq!(code_of(&held), (StatusCode::TOO_MANY_REQUESTS, json!("too-many-attempts")));
   assert!(held.header("retry-after").parse::<i64>().is_ok_and(|wait| (1..=30).contains(&wait)));
@@ -535,7 +505,7 @@ async fn one_document_is_let_go_of_with_its_files_and_its_link_and_an_unknown_on
   let service = Service::new().await;
   let kept = filed(&service, "Kept", "team-a").await;
   let gone = filed(&service, "Gone", "team-a").await;
-  let file = attached(&service, gone, "notes.txt", b"Gone words.").await;
+  let file = service.attached(gone, "notes.txt", "text/plain", b"Gone words.").await;
   let token =
     service.call(Method::POST, "/shares", Some(json!({ "documentId": gone }))).await.json()["token"]
       .as_str()

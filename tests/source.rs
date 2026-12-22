@@ -8,16 +8,12 @@ use serde_json::{Value, json};
 use support::service::Service;
 
 async fn filed(service: &Service, title: &str, owner: &str) -> String {
-  let made = service
-    .call_with(
-      Method::POST,
-      "/documents",
-      Some(json!({ "kind": "record", "title": title, "body": "The plan says ship.", "actorName": "tester", "labels": {} })),
-      &[("owner-key", owner)],
-    )
-    .await;
-  assert_eq!(made.status, StatusCode::CREATED, "{}", made.json());
-  made.json()["id"].as_i64().expect("an id").to_string()
+  let document = json!({ "kind": "record", "title": title, "body": "The plan says ship.", "actorName": "tester", "labels": {} });
+
+  service.filed(document, &[("owner-key", owner)]).await["id"]
+    .as_i64()
+    .expect("an id")
+    .to_string()
 }
 
 #[tokio::test]

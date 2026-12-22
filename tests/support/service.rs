@@ -12,6 +12,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use bmo_artifact::documents::filing;
 use bmo_artifact::plumbing::http::{Standing, router};
 use bmo_artifact::reader::{PageMarkup, PageReader, Picture, Preview, Reading};
@@ -126,6 +128,11 @@ fn folder_of(files: &[(&str, &[u8])]) -> tempfile::TempDir {
   }
 
   folder
+}
+
+/// A record of these words, as a caller files it.
+pub fn record(title: &str) -> Value {
+  serde_json::json!({ "kind": "record", "title": title, "body": "Words.", "actorName": "tester", "labels": {} })
 }
 
 /// The web as the stand-in reader serves it: pages, pictures and previews by address.
@@ -357,6 +364,29 @@ impl Service {
   /// A call with the token, its body JSON where one is given.
   pub async fn call(&self, method: Method, uri: &str, body: Option<Value>) -> Answered {
     self.call_with(method, uri, body, &[]).await
+  }
+
+  /// A document filed with the headers named; the document as the service answers it.
+  pub async fn filed(&self, document: Value, headers: &[(&str, &str)]) -> Value {
+    let made = self.call_with(Method::POST, "/documents", Some(document), headers).await;
+
+    assert_eq!(made.status, StatusCode::CREATED, "{}", made.json());
+    made.json()
+  }
+
+  /// A file attached to the document `id`; the attachment's id.
+  pub async fn attached(&self, id: i64, name: &str, media_type: &str, bytes: &[u8]) -> i64 {
+    let body =
+      serde_json::json!({ "name": name, "mediaType": media_type, "content": STANDARD.encode(bytes) });
+    let made = self.call(Method::POST, &format!("/documents/{id}/attachments"), Some(body)).await;
+
+    assert_eq!(made.status, StatusCode::CREATED, "{}", made.json());
+    made.json()["id"].as_i64().expect("an attachment")
+  }
+
+  /// A read as the console relays it: its token, and no role and no owner key.
+  pub async fn read_by_console(&self, path: &str) -> Answered {
+    self.call_by(Some(CONSOLE_TOKEN), Method::GET, path, None, &[]).await
   }
 
   /// A call with the token and the headers named.
