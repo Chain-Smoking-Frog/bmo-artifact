@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::signing::{Issue, NoServiceToken, SigningKey};
+use crate::signing::{NoServiceToken, SigningKey};
 
 /// How long a token lasts, in seconds: ten hours, a working day at one file.
 pub const ACCESS_SECONDS: i64 = 10 * 60 * 60;
@@ -31,18 +31,12 @@ pub struct Access {
   /// The second it ends, in epoch seconds.
   #[serde(rename = "u")]
   pub until: i64,
-  /// The second it was issued, in epoch seconds: none on a token signed before links were written for tokens, the
-  /// legacy kind (`Issue`).
-  #[serde(rename = "i", default, skip_serializing_if = "Option::is_none")]
-  pub issued: Option<i64>,
+  /// The second it was issued, in epoch seconds.
+  #[serde(rename = "i")]
+  pub issued: i64,
 }
 
 impl Access {
-  /// How this token stands with the account service.
-  pub fn issue(&self) -> Issue {
-    self.issued.map_or(Issue::Legacy, Issue::Tracked)
-  }
-
   /// Who the engine is told reads the file: the account, else the unit, by a name of its own.
   pub fn user_id(&self) -> String {
     match self.unit {

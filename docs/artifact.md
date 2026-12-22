@@ -406,14 +406,8 @@ settings; no other unit reads or writes the database, and no other unit writes a
   service does not hold, one that has ended there or in its row, lists nothing; an account service that does not
   answer refuses the call 502, never listing. Where no account service is named, a live link's row alone opens its
   document.
-- **A reading and an office token carry the second they were issued,** signed with the rest. One that carries it is
-  judged as above: with no tuple, or with an ended one, it opens nothing.
-- **A token signed before that claim stood is the legacy kind** (every reading and office token handed out before
-  tokens were written as links, none of which has a tuple). It opens exactly the document, and for office the file
-  and the permission, it was signed for, judged by its signature and its end alone, and the account service is not
-  asked about it. No token is issued without the claim, so no new token is of this kind. The transition ends with the
-  expiry of the last legacy token, twelve hours after the release for a reading and ten for an office token; nothing
-  is removed then.
+- **A reading and an office token carry the second they were issued,** signed with the rest. Each is judged as
+  above: with no tuple, or with an ended one, it opens nothing.
 
 ## Member shares
 

@@ -150,7 +150,7 @@ impl Route for OpenOffice {
       name,
       write: editable,
       until,
-      issued: Some(issued),
+      issued,
     });
 
     // The token is a link: it is written as one, an editor's where it changes the file.
@@ -343,9 +343,8 @@ async fn opened(call: &mut Call) -> Result<(i64, i64, Access), Refused> {
     .ok_or_else(unauthorized)?;
   let relation = if access.write { "editor" } else { "viewer" };
 
-  // The token is a link, judged by the account service as it is presented (`docs/artifact.md`, "Links"), unless it
-  // is a legacy one, judged by its signature and its end alone.
-  if !links::token_holds(call.standing(), &asked.access_token, access.issue(), relation, id).await? {
+  // The token is a link, judged by the account service as it is presented (`docs/artifact.md`, "Links").
+  if !links::holds(call.standing(), &asked.access_token, relation, id).await? {
     return Err(unauthorized());
   }
 
@@ -599,7 +598,7 @@ impl Route for EditOffice {
       name: Some(edits.actor_name.trim().to_owned()),
       write: true,
       until,
-      issued: Some(issued),
+      issued,
     });
 
     links::issued(standing, &token, "editor", id, until).await?;

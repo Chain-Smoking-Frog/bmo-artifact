@@ -18,17 +18,6 @@ const SIGNATURE_BYTES: usize = 16;
 )]
 pub struct NoServiceToken;
 
-/// How a signed token stands with the account service (`docs/artifact.md`, "Links"): a token of this release carries
-/// the second it was issued, signed with the rest, and is a link the account service holds; one signed before the
-/// release judged tokens by links carries no such claim and is judged by its signature and its end alone, until it ends.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Issue {
-  /// Signed before links were written for tokens: no claim of the second it was issued.
-  Legacy,
-  /// Issued at this second, in epoch seconds, with its link written.
-  Tracked(i64),
-}
-
 /// The key one kind of token is signed with.
 #[derive(Clone)]
 pub struct SigningKey([u8; 32]);

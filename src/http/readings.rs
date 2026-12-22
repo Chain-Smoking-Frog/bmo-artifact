@@ -40,15 +40,15 @@ impl Route for ReadReadingAttachment {
     let token = call.path_text("token").await?;
     let attachment = call.path_id("attachmentId").await?;
     let asking = Asking::of(&call)?;
-    let (id, issue) = call
+    let id = call
       .standing()
       .readings
       .opened(&token, now_seconds())
       .ok_or_else(|| Refused::from(Refusal::absent("the reading token opens nothing")))?;
 
     // A reading opens a file as its link is judged: the account service answers that it holds `viewer` on the
-    // document, unless it is a legacy one, judged by its signature and its end alone (`docs/artifact.md`, "Links").
-    if !links::token_holds(call.standing(), &token, issue, "viewer", id).await? {
+    // document (`docs/artifact.md`, "Links").
+    if !links::holds(call.standing(), &token, "viewer", id).await? {
       return Err(Refusal::absent("the reading token opens nothing").into());
     }
 

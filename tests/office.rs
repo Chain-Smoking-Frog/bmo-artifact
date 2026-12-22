@@ -22,7 +22,6 @@ use bmo_artifact::office::steps::{Cell, checked, typed};
 use bmo_artifact::office::{Office, engine, modified_time};
 use bmo_artifact::readings::now_seconds;
 use bmo_artifact::settings::Settings;
-use bmo_artifact::signing::Issue;
 use bmo_artifact::wire::OfficeStep;
 use serde_json::{Value, json};
 use support::accounts::Directory;
@@ -97,11 +96,9 @@ fn a_token_opens_its_file_until_it_ends_and_nothing_once_forged() {
     name: Some("Tester".into()),
     write: true,
     until: 1_000,
-    issued: Some(100),
+    issued: 100,
   };
   let token = key.issue(&access);
-
-  assert_eq!(access.issue(), Issue::Tracked(100));
 
   assert_eq!(key.opened(&token, 999), Some(access));
   assert_eq!(key.opened(&token, 1_000), None);
@@ -1018,9 +1015,8 @@ async fn a_file_open_in_a_window_is_not_replaced_under_it() {
   assert_eq!(replaced.status, StatusCode::OK, "{}", replaced.json());
 }
 
-// A token as the service issues it now, with the second it was issued; `issued: None` is one signed before tokens
-// were written as links (`docs/artifact.md`, "Links").
-fn access_to(id: i64, file: i64, write: bool, issued: Option<i64>, until: i64) -> Access {
+// A token as the service issues it.
+fn access_to(id: i64, file: i64, write: bool, issued: i64, until: i64) -> Access {
   Access {
     document: id,
     attachment: file,
@@ -1031,78 +1027,6 @@ fn access_to(id: i64, file: i64, write: bool, issued: Option<i64>, until: i64) -
     until,
     issued,
   }
-}
-
-#[tokio::test]
-async fn an_office_token_signed_before_links_opens_its_file_as_signed_until_it_ends() {
-  let service = service_with_engine(&stand_in_engine(Arc::default()).await).await;
-  let (id, file) = kept(&service, "Plan.docx", b"first bytes").await;
-  let (_, other) = kept(&service, "Other.docx", b"other").await;
-  let key = &service.standing.office.key;
-  let now = now_seconds();
-  let address = service.listening().await;
-  let wopi = format!("{address}/wopi/documents/{id}/attachments/{file}");
-  let client = reqwest::Client::new();
-  let editing = key.issue(&access_to(id, file, true, None, now + 600));
-  let reading = key.issue(&access_to(id, file, false, None, now + 600));
-
-  assert_eq!(key.opened(&editing, now).map(|access| access.issue()), Some(Issue::Legacy));
-  // No tuple stands for either at the account service.
-  assert!(!links::holds(&service.standing, &editing, "editor", id).await.expect("asked"));
-  assert!(!links::holds(&service.standing, &reading, "viewer", id).await.expect("asked"));
-
-  let info = |token: String| {
-    let (client, wopi) = (client.clone(), wopi.clone());
-
-    async move {
-      let answered = client.get(format!("{wopi}?access_token={token}")).send().await.expect("an answer");
-      let status = answered.status();
-
-      (status, answered.json::<Value>().await.unwrap_or_default())
-    }
-  };
-  let (status, edits) = info(editing.clone()).await;
-
-  assert_eq!(status, reqwest::StatusCode::OK);
-  assert_eq!(edits["UserCanWrite"], true);
-
-  let (status, reads) = info(reading.clone()).await;
-
-  assert_eq!(status, reqwest::StatusCode::OK);
-  assert_eq!(reads["UserCanWrite"], false);
-
-  // Each is as signed: the editing one saves, the reading one does not, and neither opens another file.
-  let saved = client
-    .post(format!("{wopi}/contents?access_token={editing}"))
-    .header("x-cool-wopi-timestamp", edits["LastModifiedTime"].as_str().expect("a moment"))
-    .body("changed")
-    .send()
-    .await
-    .expect("an answer");
-
-  assert_eq!(saved.status(), reqwest::StatusCode::OK);
-
-  let refused = client
-    .post(format!("{wopi}/contents?access_token={reading}"))
-    .body("changed")
-    .send()
-    .await
-    .expect("an answer");
-
-  assert_eq!(refused.status(), reqwest::StatusCode::FORBIDDEN);
-
-  let elsewhere = client
-    .get(format!("{address}/wopi/documents/{id}/attachments/{other}?access_token={editing}"))
-    .send()
-    .await
-    .expect("an answer");
-
-  assert_eq!(elsewhere.status(), reqwest::StatusCode::UNAUTHORIZED);
-
-  // Past its end it opens nothing.
-  let ended = key.issue(&access_to(id, file, true, None, now - 1));
-
-  assert_eq!(info(ended).await.0, reqwest::StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
@@ -1127,19 +1051,19 @@ async fn an_office_token_carrying_its_issue_second_is_judged_by_its_link_never_b
   };
 
   // Signed and unexpired, but no tuple stands for it.
-  let unwritten = key.issue(&access_to(id, file, true, Some(now), now + 600));
+  let unwritten = key.issue(&access_to(id, file, true, now, now + 600));
 
   assert_eq!(status(unwritten).await, reqwest::StatusCode::UNAUTHORIZED);
 
   // Its tuple has ended at the account service.
-  let ended = key.issue(&access_to(id, file, true, Some(now + 1), now + 600));
+  let ended = key.issue(&access_to(id, file, true, now + 1, now + 600));
 
   links::issued(&service.standing, &ended, "editor", id, 1).await.expect("written");
 
   assert_eq!(status(ended).await, reqwest::StatusCode::UNAUTHORIZED);
 
   // Its tuple stands as the relation it was signed for.
-  let written = key.issue(&access_to(id, file, true, Some(now + 2), now + 600));
+  let written = key.issue(&access_to(id, file, true, now + 2, now + 600));
 
   links::issued(&service.standing, &written, "editor", id, now + 600)
     .await
@@ -1148,11 +1072,20 @@ async fn an_office_token_carrying_its_issue_second_is_judged_by_its_link_never_b
   assert_eq!(status(written).await, reqwest::StatusCode::OK);
 
   // A tuple that is only a viewer's does not open a token that was signed to change the file.
-  let short = key.issue(&access_to(id, file, true, Some(now + 3), now + 600));
+  let short = key.issue(&access_to(id, file, true, now + 3, now + 600));
 
   links::issued(&service.standing, &short, "viewer", id, now + 600)
     .await
     .expect("written");
 
   assert_eq!(status(short).await, reqwest::StatusCode::UNAUTHORIZED);
+
+  // Its own end has passed, though its tuple has not.
+  let expired = key.issue(&access_to(id, file, true, now + 4, now - 1));
+
+  links::issued(&service.standing, &expired, "editor", id, now + 600)
+    .await
+    .expect("written");
+
+  assert_eq!(status(expired).await, reqwest::StatusCode::UNAUTHORIZED);
 }
