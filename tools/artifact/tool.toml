@@ -202,3 +202,10 @@ output = "artifact_unshare.output.json"
 manual = "artifact_unshare.md"
 hints = { destructive = true }
 capabilities = ["documents.file"]
+
+# What a run line takes of this tool (bmo-pocket's docs/api.md, 「[[line]]」).
+[[line]]
+name = "chat"
+held = "documents.file"
+shown = ["artifact/artifact_publish", "artifact/artifact_search", "artifact/artifact_share"]
+capabilities = ["documents.file"]

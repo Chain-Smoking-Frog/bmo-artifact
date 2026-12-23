@@ -202,3 +202,87 @@ subject = "service:*"
 relation = "viewer"
 object = "artifact/link-read:root"
 why = "Any registered unit finds, resolves and reads a document of the reader's to link it."
+
+# What the core gives this service today, asked for by itself (bmo-app-sdk's docs/attach.md).
+
+[[relation]]
+subject = "service:artifact"
+relation = "member"
+object = "web/account-service:root"
+why = "artifact calls the account service under its own key"
+
+[[relation]]
+subject = "service:artifact"
+relation = "viewer"
+object = "web/account-model:root"
+why = "artifact reads the account model on a call that names no person"
+
+[[relation]]
+subject = "service:artifact"
+relation = "act_for"
+object = "web/user:*"
+why = "artifact acts for the people it names in Owner-Key"
+
+[[relation]]
+subject = "service:artifact"
+relation = "editor"
+object = "brain/declaration:*"
+why = "The artifact unit declares and withdraws its own standing set in every agent's brain; a key stands for its own unit's set alone."
+
+# What it asks of the services filling a slot (bmo-app-sdk's docs/slots.md).
+
+[[relation]]
+subject = "service:artifact"
+relation = "editor"
+object = "agency/machines:run"
+why = "Runs commands and moves files on the machine a person works on."
+
+[[relation]]
+subject = "service:artifact"
+relation = "act_for"
+object = "agency/machines:person"
+why = "A run on a machine is made for the person whose machine it is."
+
+[[relation]]
+subject = "service:artifact"
+relation = "editor"
+object = "common/person-tokens:token"
+why = "Borrows a page token of a person's account to read what that account holds."
+
+[[relation]]
+subject = "service:artifact"
+relation = "act_for"
+object = "common/person-tokens:person"
+why = "A token is borrowed for the person whose account it is."
+
+[[relation]]
+subject = "service:artifact"
+relation = "editor"
+object = "pocket/slot:*"
+why = "Issues tool sessions for the slots its own work fills with a tool."
+
+# What it opens to whoever asks for a slot it fills.
+
+[[relation]]
+subject = "common/documents:document"
+relation = "viewer"
+object = "artifact/document:*"
+why = "Whoever files documents reads and writes them."
+
+[[relation]]
+subject = "common/documents:document"
+relation = "editor"
+object = "artifact/document:*"
+why = "Whoever files documents reads and writes them."
+
+[[relation]]
+subject = "common/documents:person"
+relation = "act_for"
+object = "artifact/user:*"
+why = "Documents are read and filed for a person."
+
+[[relation]]
+subject = "common/documents:unit"
+relation = "act_for"
+object = "artifact/unit:*"
+why = "Documents are read and filed for a unit."

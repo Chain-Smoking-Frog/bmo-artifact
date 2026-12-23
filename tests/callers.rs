@@ -61,6 +61,19 @@ fn every_line_of_the_declaration_stands_in_this_services_namespace_under_a_subje
   assert!(!relations.is_empty());
 
   for line in &relations {
+    // What it asks on another's object the account service judges (bmo-app-sdk's docs/attach.md).
+    if !line.object.starts_with("artifact/") {
+      assert_eq!(line.subject, "service:artifact", "{}", line.object);
+      continue;
+    }
+    // A line opened to a slot names the slot's facet as its subject.
+    if ["common/", "agency/", "receiver/", "approved:"]
+      .iter()
+      .any(|slot| line.subject.starts_with(slot))
+    {
+      continue;
+    }
+
     let (namespace, rest) = line.object.split_once('/').expect("an object of a service");
     let (kind, id) = rest.split_once(':').expect("a kind and an id");
 

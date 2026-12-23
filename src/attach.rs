@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use bmo_app_attach::{Account, LinkKind, Offer};
+use bmo_app_attach::{Account, Fill, LinkKind, Offer, Section, SectionDefault};
 use serde_json::Value;
 
 use crate::console::loopback;
@@ -47,6 +47,25 @@ pub fn offer() -> Result<Offer, String> {
       icon: "i-material-symbols-article-outline".to_owned(),
       tab: true,
     }],
+    fills: vec![
+      Fill {
+        slot: "common/documents".to_owned(),
+        settings: Default::default(),
+      },
+      Fill {
+        slot: "common/office".to_owned(),
+        settings: Default::default(),
+      },
+    ],
+    section: Some(Section {
+      id: "artifact".to_owned(),
+      default: SectionDefault::Read,
+      writes: false,
+      // The drive's screen opens office files through here for a reader of files.
+      open: vec!["/office".to_owned()],
+    }),
+    removal: Some("/accounts".to_owned()),
+    words: BTreeMap::new(),
   })
 }
 
