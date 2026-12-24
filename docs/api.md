@@ -356,7 +356,10 @@ A document the reader read last:
   sends the file as kept. The share and reading routes for an attachment take it alike.
 - **The bytes are served** with `Range` answered 206, an HTML file as a hosted page as the content route
   does, and every other file under the policy that lets nothing on it run. `download=true` sends it to
-  keep. An attachment of another document is `not-found`.
+  keep. A file sent as it is kept carries its name whether it is opened in place or sent to keep, and one no
+  browser shows in place, such as an app or an archive, is sent to keep without `download` too; an office file
+  is not. The share and reading routes for an attachment answer alike. An attachment of another document is
+  `not-found`.
 
 ## Office files
 

@@ -1,6 +1,8 @@
 //! A document's attachments (`docs/api.md`, "Attachments"): listed, attached, replaced under their number,
 //! removed, and each one's bytes sent.
 
+use std::path::Path;
+
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use base64::Engine;
@@ -14,6 +16,7 @@ use crate::Refusal;
 use crate::documents::category::fill_from_kept_file;
 use crate::documents::keeper::{Handed, Replacing, keep, remove, replace};
 use crate::events::EventKind;
+use crate::office::discovery::OFFICE_EXTENSIONS;
 use crate::plumbing::http::{Call, ConsoleReach, Refused, Route, Standing, answer};
 use crate::plumbing::openapi::{
   Operation, bytes_answer, header, id_parameter, json_answer, json_body, query,
@@ -40,10 +43,26 @@ pub async fn attachment_page(standing: &Standing, id: i64, asked: &PageQuery) ->
   ))
 }
 
-/// One attachment's bytes as they are asked for; an attachment of another document is absent.
+// Whether no browser shows `attachment` in place, as an app or an archive; an office file is left to open in the
+// office engine.
+fn only_kept(attachment: &Attachment) -> bool {
+  let media_type = &attachment.media_type;
+  let shown = media_type == "application/pdf"
+    || ["text/", "image/", "audio/", "video/"]
+      .iter()
+      .any(|family| media_type.starts_with(family));
+  let office = Path::new(&attachment.name)
+    .extension()
+    .is_some_and(|extension| OFFICE_EXTENSIONS.iter().any(|office| extension.eq_ignore_ascii_case(office)));
+
+  attachment.kind == "file" && !shown && !office
+}
+
+/// One attachment's bytes as they are asked for, sent to keep where no browser shows the file in place; an
+/// attachment of another document is absent.
 pub async fn attachment_bytes(
   standing: &Standing,
-  asking: &Asking,
+  mut asking: Asking,
   id: i64,
   attachment: i64,
   reach: &Reach,
@@ -55,13 +74,17 @@ pub async fn attachment_bytes(
   let at = locate(standing, &row, &kept.path)
     .map_err(|_| Refusal::absent(format!("document {id} keeps no attachment {attachment} at its place")))?;
 
+  if only_kept(&kept.attachment) {
+    asking.query.download = Some(true);
+  }
+
   let file = KeptFile {
     at,
     media_type: kept.attachment.media_type,
     name: kept.attachment.name,
   };
 
-  send(standing, asking, &file, REVALIDATED, id, reach).await
+  send(standing, &asking, &file, REVALIDATED, id, reach).await
 }
 
 pub struct ListAttachments;
@@ -159,7 +182,7 @@ impl Route for ReadAttachment {
     let attachment = call.path_id("attachmentId").await?;
     let asking = Asking::of(&call)?;
 
-    attachment_bytes(call.standing(), &asking, id, attachment, &Reach::new(Opened::Console, Self::PATH))
+    attachment_bytes(call.standing(), asking, id, attachment, &Reach::new(Opened::Console, Self::PATH))
       .await
   }
 

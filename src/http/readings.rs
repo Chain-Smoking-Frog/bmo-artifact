@@ -54,7 +54,7 @@ impl Route for ReadReadingAttachment {
 
     let reach = Reach::new(Opened::Reading(token), Self::PATH);
 
-    Ok(any_origin(attachment_bytes(call.standing(), &asking, id, attachment, &reach).await?))
+    Ok(any_origin(attachment_bytes(call.standing(), asking, id, attachment, &reach).await?))
   }
 
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation {

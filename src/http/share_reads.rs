@@ -221,7 +221,7 @@ impl Route for ReadSharedAttachment {
     let asking = Asking::of(&call)?;
     let reach = Reach::new(Opened::Share(call.path_text("token").await?), Self::PATH);
 
-    Ok(any_origin(attachment_bytes(call.standing(), &asking, id, attachment, &reach).await?))
+    Ok(any_origin(attachment_bytes(call.standing(), asking, id, attachment, &reach).await?))
   }
 
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation {

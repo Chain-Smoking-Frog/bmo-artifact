@@ -51,7 +51,7 @@ fn set(headers: &mut HeaderMap, name: header::HeaderName, value: &str) {
   }
 }
 
-/// A kept file sent as it is kept, answering a range where one is asked.
+/// A kept file sent as it is kept under its own name, answering a range where one is asked.
 pub async fn kept_file(
   file: &KeptFile,
   keep: bool,
@@ -69,11 +69,11 @@ pub async fn kept_file(
   set(
     headers,
     header::CONTENT_DISPOSITION,
-    &if keep {
-      format!("attachment; filename*=UTF-8''{}", segment(&file.name))
-    } else {
-      "inline".to_owned()
-    },
+    &format!(
+      "{}; filename*=UTF-8''{}",
+      if keep { "attachment" } else { "inline" },
+      segment(&file.name)
+    ),
   );
 
   match reading.span {

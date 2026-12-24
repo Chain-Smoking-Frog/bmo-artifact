@@ -310,6 +310,48 @@ async fn a_rewrite_keeps_the_number_and_reads_the_references_again() {
 }
 
 #[tokio::test]
+async fn an_attachment_goes_out_under_its_name_and_one_no_browser_shows_is_sent_to_keep() {
+  let service = Service::new().await;
+  let id = service.filed(record("Files", "The files."), &[]).await["id"].as_i64().expect("an id");
+  let zip = b"PK\x03\x04\x14\0\0\0".to_vec();
+
+  for (name, media_type, bytes, disposition) in [
+    (
+      "caf\u{e9} menu.apk",
+      "application/vnd.android.package-archive",
+      zip.clone(),
+      "attachment; filename*=UTF-8''caf%C3%A9%20menu.apk",
+    ),
+    (
+      "recipes.zip",
+      "application/zip",
+      zip.clone(),
+      "attachment; filename*=UTF-8''recipes.zip",
+    ),
+    ("tart.png", "image/png", png(40, 30, [200, 40, 40]), "inline; filename*=UTF-8''tart.png"),
+    (
+      "baking.mp4",
+      "video/mp4",
+      b"\0\0\0\x18ftypisom".to_vec(),
+      "inline; filename*=UTF-8''baking.mp4",
+    ),
+    ("menu.pdf", "application/pdf", b"%PDF-1.7".to_vec(), "inline; filename*=UTF-8''menu.pdf"),
+    (
+      "Prices.DOCX",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      zip,
+      "inline; filename*=UTF-8''Prices.DOCX",
+    ),
+  ] {
+    let kept = service.attached(id, name, media_type, &bytes).await;
+    let sent = service.call(Method::GET, &format!("/documents/{id}/attachments/{kept}"), None).await;
+
+    assert_eq!(sent.status, StatusCode::OK, "{name}");
+    assert_eq!(sent.header("content-disposition"), disposition, "{name}");
+  }
+}
+
+#[tokio::test]
 async fn an_attachment_is_kept_listed_and_sent_with_its_range_and_its_picture_is_the_cover() {
   let service = Service::new().await;
   let id = service
