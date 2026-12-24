@@ -6,7 +6,8 @@ import type { Translate } from "bmo-ui/shared/wording";
 
 // How the document screens read what the service answers: a document's kind in the catalogue, its
 // category, number and progress, its contents out of its headings, its body drawn under its title without the
-// title said again at the body's head, the files its body names, and the sounds heard at its head.
+// title said again at the body's head, the files its body names and those it does not, and the sounds
+// heard at its head.
 
 /** The kind a document's word names in the catalogue; null while the catalogue is unread. */
 export function kindOf(kinds: readonly ArtifactKind[], name: string | null | undefined): ArtifactKind | null {
@@ -259,6 +260,16 @@ export function headSounds(attachments: readonly ArtifactAttachment[]): Artifact
   const told = new Set(heads.flatMap((one) => spokenIn(one.name)?.rest ?? []));
 
   return sounds.filter((one) => one.role === "head" || told.has(spokenIn(one.name)?.rest ?? ""));
+}
+
+/**
+ * The files shown after a markdown document's body (`docs/artifact.md`, "A file in the body"): every file whose
+ * address is not among those the body names, but for the sounds heard at its head, in the order they were kept.
+ */
+export function filesAfterBody(attachments: readonly ArtifactAttachment[], address: (attachment: ArtifactAttachment) => string, named: ReadonlySet<string>): ArtifactAttachment[] {
+  const heads = headSounds(attachments);
+
+  return attachments.filter((one) => !heads.includes(one) && !named.has(address(one)));
 }
 
 /** How many lines of an attached text its preview shows. */

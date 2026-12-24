@@ -89,8 +89,8 @@ but the tool host refuses it: pass the words as `body`.
 
 ## Pictures and files
 
-- Put every file in the body, at the very place its words speak of it. The screen lists no files after the
-  body: a file the body neither draws nor links is not shown, but for a sound in the listen band.
+- Put every file in the body, at the very place its words speak of it. A file the body neither draws
+  nor links, but for a sound in the listen band, is shown after the body, away from the words it belongs to.
 - Draw a picture there: one you drew, a reference you used, a screenshot, each as
   `![a caption](<the attached name>)`, or as the `image` of a `figure` block (「Design」). Put what is compared
   side by side in one table row, the reference first.

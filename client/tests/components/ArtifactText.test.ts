@@ -10,7 +10,7 @@ const loader = await read("../../app/domain/finding-load.ts");
 
 describe("a finding's text", () => {
   test("gets its HTML from the reading alone, which the browser fetches and the server never carries", () => {
-    expect(script).toContain("reading.value.renderFinding(t, props.markdown, { files: props.files, slugs: props.slugs })");
+    expect(script).toContain("reading.value.renderFinding(t, props.markdown, { files, slugs: props.slugs })");
     expect(script).toContain("await loadFindingReading()");
     expect(script).not.toMatch(/^import (?!type )[^\n]*domain\/finding-markdown"/m);
     expect(loader).toContain("if (!import.meta.client)");

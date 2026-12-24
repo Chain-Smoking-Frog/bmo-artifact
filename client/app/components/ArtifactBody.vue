@@ -2,7 +2,8 @@
   <!-- A document's text in the document design (docs/artifact.md, "How a document is drawn"): the
        masthead — its kind over its title, what its translation says of itself, a rule in the ink closing
        it — then the sounds marked to be heard at its head and its body, which holds each other file it
-       keeps where it names it. The reading width is the text's own, so the gutter stands outside it. -->
+       keeps where it names it, and after that the files its body names nowhere. The reading width is the
+       text's own, so the gutter stands outside it. -->
   <div class="w-full min-w-0 p-4 sm:p-6" data-document-pictures @click="onPress">
     <article class="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-8">
       <header class="artifact-masthead flex flex-col gap-4 pb-6">
@@ -49,7 +50,18 @@
       <ArtifactListen v-if="sounds.length > 0" :sounds="sounds" :address="props.address" />
 
       <p v-if="props.markdown.trim() === ''" class="text-sm text-muted">{{ $t("artifact.status.empty") }}</p>
-      <ArtifactText v-else :markdown="props.markdown" :files="named" :kept="kept" :slugs="props.slugs" @pictures="showPictures" />
+      <ArtifactText v-else :markdown="props.markdown" :files="named" :kept="kept" :slugs="props.slugs" @named="namedInBody = $event" @pictures="showPictures" />
+
+      <section v-if="after.length > 0" :aria-label="$t('artifact.label.attachments')" class="flex flex-col gap-4" data-files-after>
+        <h2 class="text-xl font-semibold text-highlighted">
+          {{ $t("artifact.label.attachments") }} <span class="text-base font-normal text-muted tabular-nums">{{ countText(after.length) }}</span>
+        </h2>
+        <ul class="flex flex-col gap-6">
+          <li v-for="file in after" :key="file.id" class="min-w-0">
+            <ArtifactFile :attachment="file" :attachments="props.attachments" :address="props.address" :opens="props.opens" @pictures="showPictures" />
+          </li>
+        </ul>
+      </section>
     </article>
 
     <ArtifactPictureViewer ref="viewer" :title="props.title" />
@@ -57,12 +69,13 @@
 </template>
 
 <script setup lang="ts">
+import { countText } from "bmo-ui/app/domain/numbers";
 import { useI18n } from "vue-i18n";
 
 import { DOCUMENT_PALETTE } from "../../shared/document-design";
 import { VIEWER_PICTURES } from "../../shared/document-pictures";
 import { plainPress, pressedPictures } from "../domain/document-pictures";
-import { PENDING_LABEL, fileAddresses, headSounds } from "../domain/document-view";
+import { PENDING_LABEL, fileAddresses, filesAfterBody, headSounds } from "../domain/document-view";
 
 import type { BarAction } from "bmo-ui/app/domain/tabs";
 import type { PictureRun } from "../../shared/document-pictures";
@@ -134,6 +147,14 @@ const labelLine = computed(() =>
 const named = computed(() => fileAddresses(props.attachments, (attachment) => props.address(attachment)));
 const kept = computed(() => ({ attachments: props.attachments, address: props.address, opens: props.opens }));
 const sounds = computed(() => headSounds(props.attachments));
+
+// The addresses of the files the drawn body names, none known until it is drawn; an empty body names none.
+const namedInBody = shallowRef<ReadonlySet<string> | null>(null);
+const after = computed(() => {
+  const addresses = props.markdown.trim() === "" ? new Set<string>() : namedInBody.value;
+
+  return addresses === null ? [] : filesAfterBody(props.attachments, (attachment) => props.address(attachment), addresses);
+});
 
 // The document's colours, in the scheme the console stands in, and the pointer that says a picture
 // opens whole.

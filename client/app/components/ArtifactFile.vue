@@ -1,9 +1,10 @@
 <template>
-  <!-- One file a document keeps, drawn where its body links it (docs/artifact.md, "A file in the body"),
-       shown the way it is read — a picture as itself at the avatar size, opening whole in the document's
-       picture viewer, a sound in the console's own player that carries its name, size and download, a film
-       in a player that plays where it stands, a text as the start of it, a page as a page of its own opened
-       in a tab, an office file opened in the office engine on a screen of its own — and each can be saved. -->
+  <!-- One file a document keeps, drawn where its body links it, or after a body that names it nowhere
+       (docs/artifact.md, "A file in the body"), shown the way it is read — a picture as itself at the
+       avatar size, opening whole in the document's picture viewer, a sound in the console's own player that
+       carries its name, size and download, a film in a player that plays where it stands, a text as the
+       start of it, a page as a page of its own opened in a tab, an office file opened in the office engine
+       on a screen of its own — and each can be saved. -->
   <div class="flex min-w-0 flex-col gap-2" data-kept-file>
     <AudioPlayer
       v-if="props.attachment.kind === 'audio'"

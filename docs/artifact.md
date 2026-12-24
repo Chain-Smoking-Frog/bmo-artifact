@@ -682,7 +682,7 @@ sheet and the console bundle reads to draw a document.
 A picture in a document opens in the picture viewer, for a markdown document and a page alike.
 
 - **What opens it:** a plain press (the main button, no key held) on a picture the document draws, or on
-  a picture's card in a markdown document's body (「A file in the body」). The viewer stands the
+  a picture's card in a markdown document's body or after it (「A file in the body」). The viewer stands the
   picture whole over the screen, to zoom, move and pinch, and steps to the document's other pictures.
 - **A picture's caption** is its own alternative text; where that is empty, the caption of the figure it stands in.
 - **The run it walks,** from a picture in the document, is every picture of the document that would open
@@ -730,13 +730,16 @@ A kept picture the body draws smaller than it is kept, and a document's cover, a
 ## A file in the body
 
 A markdown document's files stand in its body, where its words link them, on the console's screen and on a
-share page alike. No list of files stands after the body.
+share page alike. The files its body names nowhere stand after it.
 
 - **Where a card stands:** a link naming a kept file (「Attachments」) stays a link, and the paragraph or list
   item holding it is followed by that file's card, the cards of one block in the order it links them. A file
   has one card, where a paragraph or a list item first links it. A link in a heading, a table or a fold makes
-  no card, and neither does drawing a picture. A file the body neither draws nor links is shown nowhere, but
-  for a sound in the listen band.
+  no card, and neither does drawing a picture.
+- **The files the body names nowhere** stand after it as cards, under the title 「Attachments」
+  (`artifact.label.attachments`) with their count, in the order they were kept: every file the body neither draws
+  nor links, but for a sound in the listen band. A body with no words names none. Where every file is named, no
+  title stands.
 - **Each card shows** its file's kind icon, its name, its size and what it offers — every card its saving,
   a page its opening in a tab of its own, and an office file, on the console, its opening in the office engine
   (「Office files」). A sound's card is the console's own player, which carries its name, its size and its
@@ -830,7 +833,7 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
     that lacks a part」), its labels but its instruction and what it lacks on a secondary line under the title,
     each name and value, that wraps, and no action and no line under the title but these and what its translation
     says of itself — its file drawn as markdown with
-    a table of contents of its kind's depth, whose entry for the section being read stands marked and moves with the text as it is scrolled either way, the card of each file it links where it links it (「A file in the body」), its references beside it, each with the picture its preview declares; a page fills the screen in
+    a table of contents of its kind's depth, whose entry for the section being read stands marked and moves with the text as it is scrolled either way, the card of each file it links where it links it and the files it names nowhere after it (「A file in the body」), its references beside it, each with the picture its preview declares; a page fills the screen in
     its frame, under the screen's row and a row holding its title bold, 18px on a phone and 20px wider, wrapping between words onto at
     most two lines; a title longer than that is cut at the end of the second line and shows whole in the
     console's tooltip for a cut line, and one shown whole carries no tooltip; under the title, what the page still

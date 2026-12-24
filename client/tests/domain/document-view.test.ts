@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { activeEntry, bodyWithoutRepeatedTitle, categoryFilter, categoryOf, contentsOf, fileAddresses, headSounds, hostInitial, hostOf, instructionOf, keptFile, keptNames, kindOf, labelsBesideInstruction, lacksOf, languageOf, numberText, textPreview } from "../../app/domain/document-view";
+import { activeEntry, bodyWithoutRepeatedTitle, categoryFilter, categoryOf, contentsOf, fileAddresses, filesAfterBody, headSounds, hostInitial, hostOf, instructionOf, keptFile, keptNames, kindOf, labelsBesideInstruction, lacksOf, languageOf, numberText, textPreview } from "../../app/domain/document-view";
 
 import type { ArtifactAttachment } from "../../shared/types";
 
@@ -161,6 +161,24 @@ describe("the listen band", () => {
     expect(languageOf(attachment(1, "voice.mp3", "audio", "head"))).toBeNull();
     expect(languageOf(attachment(2, "take-1.ogg", "audio", "head"))).toBeNull();
     expect(languageOf(attachment(3, "take-zz.ogg", "audio", "head"))).toBeNull();
+  });
+});
+
+describe("the files after a body", () => {
+  test("are those the body names nowhere, in the order they were kept, but for the sounds heard at its head", () => {
+    const files = [
+      attachment(1, "narration-fr.ogg", "audio", "head"),
+      attachment(2, "narration-en.ogg", "audio"),
+      attachment(3, "bell.mp3", "audio"),
+      attachment(4, "garden.png", "image"),
+      attachment(5, "seeds.txt", "text")
+    ];
+    const address = (one: ArtifactAttachment) => `/files/${one.id}`;
+    const after = (named: string[]) => filesAfterBody(files, address, new Set(named)).map((one) => one.id);
+
+    expect(after(["/files/4"])).toEqual([3, 5]);
+    expect(after([])).toEqual([3, 4, 5]);
+    expect(after(["/files/3", "/files/4", "/files/5"])).toEqual([]);
   });
 });
 

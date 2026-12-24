@@ -106,8 +106,8 @@ defineOptions({ inheritAttrs: false });
 
 const props = defineProps<Props>();
 
-// A picture was pressed on a file's card.
-const emit = defineEmits<{ pictures: [run: PictureRun] }>();
+// The addresses of the kept files the text on the page draws or links; a picture was pressed on a file's card.
+const emit = defineEmits<{ named: [addresses: ReadonlySet<string>]; pictures: [run: PictureRun] }>();
 const shown = useTemplateRef<HTMLElement>("shown");
 
 // A diagram or a chart in the text is drawn, and a code block coloured, in the theme the text stands in.
@@ -118,9 +118,22 @@ const dark = useDarkScheme();
 const { t } = useI18n();
 const reading = shallowRef(useNuxtApp().isHydrating ? null : findingReading());
 
-const html = computed<string | null>(() =>
-  reading.value === null ? null : reading.value.renderFinding(t, props.markdown, { files: props.files, slugs: props.slugs })
-);
+// The text's HTML, and the addresses of the kept files the reading found named in it.
+const read = computed<{ html: string; named: ReadonlySet<string> } | null>(() => {
+  if (reading.value === null) return null;
+
+  const named = new Set<string>();
+  const files: ImageSource = (href) => {
+    const address = props.files?.(href) ?? null;
+
+    if (address !== null) named.add(address);
+
+    return address;
+  };
+
+  return { html: reading.value.renderFinding(t, props.markdown, { files, slugs: props.slugs }), named };
+});
+const html = computed<string | null>(() => read.value?.html ?? null);
 
 // The HTML on the page. A text already on the page that changes is changed in place, block by block, so what did
 // not change stays as it was drawn and the reader sees only the changed blocks change (domain/text-changes); a
@@ -128,8 +141,9 @@ const html = computed<string | null>(() =>
 const drawn = shallowRef<string | null>(null);
 
 // What is drawn into the text once it stands on the page: its blocks, its diagrams and charts, its code's colours
-// and its pictures' copies. Each of these passes over what it has already drawn.
+// and its pictures' copies. Each of these passes over what it has already drawn. The files it names are told with it.
 function drawInto(root: HTMLElement): void {
+  if (read.value !== null) emit("named", read.value.named);
   void drawDiagrams(root, dark.value);
   void drawCharts(root, dark.value);
   colourCode(root, dark.value);
